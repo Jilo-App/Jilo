@@ -1,0 +1,87 @@
+name: Take the core from Studio
+
+# The shared core is edited in Extron GUI Studio. Every hour the newest commit of Studio that
+# passed its own checks is merged here by tools/shared/take.ps1: only the folders of paths.txt.
+# The merge waits on the branch studio-core and reaches main when the checks of Jilo pass.
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: take-studio
+  cancel-in-progress: false
+
+jobs:
+  take:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      commit: ${{ steps.take.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Merge the shared folders
+        id: take
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STUDIO: Elguajo/Extron-GUI-Studio
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $green = gh run list -R $env:STUDIO -w Studio -b main -e push -s success -L 1 --json headSha -q '.[0].headSha'
+          if ($green -notmatch '^[0-9a-f]{40}$') { throw "Studio has no commit that passed its checks: $green" }
+          git fetch --quiet "https://github.com/$env:STUDIO.git" $green
+          $PSNativeCommandUseErrorActionPreference = $false
+
+          ./tools/shared/compare.ps1 . -OtherRef $green
+          if ($LASTEXITCODE -eq 0) { "The core is already that of Studio $green."; exit 0 }
+          if ($LASTEXITCODE -ne 1) { throw 'The two cores could not be compared.' }
+
+          # The same merge is not tested every hour again after it failed: start the workflow by hand for that
+          $main = git rev-parse HEAD
+          $tried = git for-each-ref --format='%(parent)' refs/remotes/origin/studio-core
+          if ($env:GITHUB_EVENT_NAME -eq 'schedule' -and "$tried" -eq "$main $green") {
+            "Studio $green was tried on this main and did not pass. See the branch studio-core."
+            exit 0
+          }
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          ./tools/shared/take.ps1 $green
+          if ($LASTEXITCODE -ne 0) { throw 'Jilo and Studio changed the same lines of the core. Take it by hand: docs/shared-core.ru.md' }
+          $commit = git rev-parse HEAD
+          if ($commit -eq $main) { "Nothing new in Studio $green."; exit 0 }
+          git push --force origin "${commit}:refs/heads/studio-core"
+          if ($LASTEXITCODE -ne 0) { throw 'The merge could not be pushed.' }
+          "commit=$commit" >> $env:GITHUB_OUTPUT
+
+  test:
+    needs: take
+    if: needs.take.outputs.commit != ''
+    uses: ./.github/workflows/build.yml
+    with:
+      ref: ${{ needs.take.outputs.commit }}
+
+  publish:
+    needs: [take, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      COMMIT: ${{ needs.take.outputs.commit }}
+    steps:
+      # Without force: when main has moved on meanwhile, this fails and the next hour merges again
+      - name: Move main to the tested commit
+        run: gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/main" -f sha="$COMMIT" -F force=false
+      - name: Remove the branch of the merge
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/studio-core"
