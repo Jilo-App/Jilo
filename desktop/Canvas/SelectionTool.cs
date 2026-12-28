@@ -4,18 +4,17 @@ namespace Editor.Canvas;
 
 // MoveOrToggle and MoveOrSelect: a drag moves the whole selection, so what the click means waits for a release
 // without a movement: with Shift it takes the layer out, without it leaves only this layer selected (Figma).
-public enum SelectionAction { None, Move, MoveOrToggle, MoveOrSelect, Marquee, Pan, FocusScreen, MoveScreen }
+public enum SelectionAction { None, Move, MoveOrToggle, MoveOrSelect, Marquee, Pan, FocusScreen, MoveScreen, Text }
 
 // Resolve a press after the active tool and resize handles have had first refusal.
 // alone: Ctrl is held, so a grouped layer is taken without its group.
 // Only the window controls pointer capture and the available viewport.
 public static class SelectionTool
 {
-    public static SelectionAction Press(EditorSession session, Camera camera, double x, double y, bool doubleClick, bool shift = false, bool alone = false)
+    public static SelectionAction Press(EditorSession session, Camera camera, double x, double y, bool doubleClick, bool shift = false, bool alone = false, OutlineLook? outlines = null)
     {
         if (session.Trying) return SelectionAction.None;
-        var hit = SceneLayout.Hit(session, camera, x, y);
-        if (hit is not { } spot)
+        if (CanvasInput.Under(session, camera, x, y, outlines) is not { } spot)
         {
             if (SceneLayout.NameAt(session, camera, x, y) is { } named)
             {
@@ -32,8 +31,7 @@ public static class SelectionTool
             session.SetMode(EditorMode.Design);
             return SelectionAction.None;
         }
-        var key = session.PickAt(spot.Screen, spot.X, spot.Y);
-        if (key is null)
+        if (spot.Key is not { } key)
         {
             // In Logic the click chooses the screen; with Shift the frame adds to the buttons selected
             if (session.ActiveScreen != spot.Screen.Key || (session.CanLink && !shift)) session.ShowScreen(spot.Screen.Key);
@@ -52,12 +50,14 @@ public static class SelectionTool
             else session.Pick(key, alone);
             return SelectionAction.Move;
         }
-        // Inside a group: a double click, or Ctrl, takes the layer itself (05-076)
-        if ((doubleClick || alone) && !shift && session.GroupOf(key).Count > 1)
+        // Inside a group: a double click, or Ctrl, takes the layer itself (05-076). Taken already, it goes on to its words
+        if ((doubleClick || alone) && !shift && session.Selected.Count > 1 && session.GroupOf(key).Count > 1)
         {
             session.Pick(key, alone: true);
             return SelectionAction.Move;
         }
+        // Its words are typed where they stand, as in Figma (05-118)
+        if (doubleClick && !shift && session.HasText(key)) return SelectionAction.Text;
         bool several = session.Selected.Count > 1;
         session.SelectMany(session.Selected, key);  // the held layer leads the group
         return shift ? SelectionAction.MoveOrToggle : several ? SelectionAction.MoveOrSelect : SelectionAction.Move;

@@ -155,14 +155,29 @@ internal static partial class Program
         Check(asked == 3 && !window.IsVisible && File.ReadAllText(files[2]) == disk && File.ReadAllText(files[1]) != disk && Directory.GetFiles(dir, ".*.draft").Length == 0 &&
             Directory.GetFiles(dir, ".*.owner").Length == 0, "tabs: the window asks about each project and leaves nothing beside the files");
 
-        // The room: between the side panels, shared once it is short
+        // The room: from the left side panel to the search, shared once it is short
         window = new EditorWindow(files[0]) { ShowActivated = false, ShowInTaskbar = false, Width = 1440 };
         window.Show();
         Settle();
         double Left(string name) => Part<FrameworkElement>(name).TranslatePoint(new Point(), Part<FrameworkElement>("TopBar")).X;
         double Right(string name) => Left(name) + Part<FrameworkElement>(name).ActualWidth;
-        bool Between() => Math.Abs(Left("TopTabs") - Right("LeftPanel")) < 1 && Math.Abs(Right("TopTabs") - Left("RightPanel")) < 1;
-        Check(Between(), $"tabs: from the left panel's edge to the right one's ({Left("TopTabs"):0.#}–{Right("TopTabs"):0.#} of {Right("LeftPanel"):0.#}–{Left("RightPanel"):0.#})");
+        bool Between() => Math.Abs(Left("TopTabs") - Right("LeftPanel")) < 1 && Math.Abs(Right("TopTabs") - (Left("FindButton") - 8)) < 1;
+        Check(Between(), $"tabs: from the left panel's edge to the search ({Left("TopTabs"):0.#}–{Right("TopTabs"):0.#} of {Right("LeftPanel"):0.#}–{Left("FindButton"):0.#})");
+        // The right panel wider, folded and detached: the end of the row stays in place
+        double end = Right("TopTabs"), inspector = Left("RightPanel");
+        window.WidenSide("RightPanel", inspector - 120);
+        Settle();
+        Check(Left("RightPanel") < inspector - 50 && Right("TopTabs") == end, $"tabs: the row ends in the same place while the right panel is widened ({end:0.#}, {Right("TopTabs"):0.#})");
+        window.UsualSide("RightPanel");
+        window.CommandOf("InspectorBar").Run();
+        Settle();
+        bool folded = Right("TopTabs") == end;
+        window.CommandOf("InspectorBar").Run();
+        window.DetachSide("RightPanel", true);
+        Settle();
+        Check(folded && Right("TopTabs") == end, "tabs: and once that panel is folded or detached");
+        window.DetachSide("RightPanel", false);
+        Settle();
         Loc.Instance.Language = "ru";
         Settle();
         Check(Between(), "tabs: the same with Russian names");
@@ -241,7 +256,7 @@ internal static partial class Program
         Check(!session.Blank && session.Size == new CanvasSize(320, 480) && session.Screens is [{ Name: "Page 1" }] && window.ActiveTool == "Move" && !window.PresetsShown &&
             window.InspectorPanel.IsVisible && window.InspectorPanel.Line!.StartsWith("Page 1") && Part<TextBlock>("StatusPanel").Text == "Portrait · 320 × 480", "canvas: a click gives it the panel and the first page");
         Check(!window.Modified && Can("SaveProject") && window.View.Scale > 0.5 && Part<Button>("StatusSave").Content is "● Not saved" && Spares() == 0, "canvas: nothing is made yet, so closing would not ask, but it can be saved");
-        Check(window.EditKey(Key.Z, ctrl) && session.Blank && window.PresetsShown && Can("Redo") && window.EditKey(Key.Y, ctrl) && !session.Blank && session.Size.Width == 320, "canvas: undo takes the panel away, redo brings it back");
+        Check(window.EditKey(Key.Z, ctrl) && session.Blank && window.PresetsShown && Can("Redo") && window.EditKey(Key.Z, ctrl | ModifierKeys.Shift) && !session.Blank && session.Size.Width == 320, "canvas: undo takes the panel away, redo brings it back");
         window.EditKey(Key.Z, ctrl);
         Click(Row("Landscape"));
         Check(session.Size.Width == 1280 && !session.CanRedo && window.Session == session, "canvas: after undo another panel can be chosen");

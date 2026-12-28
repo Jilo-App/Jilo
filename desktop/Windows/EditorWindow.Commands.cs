@@ -18,6 +18,7 @@ public partial class EditorWindow
     private Dictionary<string, Command> commands = [];
     private LayerLook? copiedLook;  // kept while the window is open, for every project in it (05-058)
     private bool outlines;
+    private OutlineLook? Outlines => outlines ? new(settings.OutlineHidden, settings.OutlineBounds) : null;
     private bool canvasOnly;  // Ctrl+\: the side panels and the toolbar are away for this run
 
     private static EditionLinks Links => Edition.Current.Links;
@@ -73,7 +74,7 @@ public partial class EditorWindow
                 new Command("ExitCommand", Close, Always) { OtherKey = "Alt+F4" }),
             new CommandMenu("EditMenu",
                 new Command("Undo", () => session.Undo(), () => Live() && session.CanUndo, new Shortcut(Key.Z, ctrl)),
-                new Command("Redo", () => session.Redo(), () => Live() && session.CanRedo, new Shortcut(Key.Y, ctrl), new Shortcut(Key.Z, ctrl | shift)),
+                new Command("Redo", () => session.Redo(), () => Live() && session.CanRedo, new Shortcut(Key.Z, ctrl | shift)),
                 null,
                 // Illustrator's keys (05-075)
                 new Command("CutLayers", CutLayers, Picked, new Shortcut(Key.X, ctrl)),
@@ -109,7 +110,8 @@ public partial class EditorWindow
                 null,
                 .. LayerStateCommands.Create(() => session, Open),
                 null,
-                new Command("RenameLayer", Rename, () => Edit() && layerList.CanRename) { Name = () => Loc.T("RenameAction") }
+                new Command("RenameLayer", Rename, () => Edit() && layerList.CanRename) { Name = () => Loc.T("RenameAction") },
+                new Command("EditText", () => EditText(session.Selection!), () => Edit() && session.Selected.Count == 1 && session.HasText(session.Selection)) { OtherKey = "Enter" }
             ]),
             new CommandMenu("ViewMenu",
                 new Command("DesignCommand", () => SetMode(EditorMode.Design), Chosen, new Shortcut(Key.D1)) { Name = () => "Design", On = () => !session.Trying && session.Mode == EditorMode.Design },
@@ -119,10 +121,14 @@ public partial class EditorWindow
                 new Command("ZoomIn", () => ZoomAt(1.25, Middle), Open, new Shortcut(Key.OemPlus, ctrl)) { WhileTyping = true },
                 new Command("ZoomOut", () => ZoomAt(0.8, Middle), Open, new Shortcut(Key.OemMinus, ctrl)) { WhileTyping = true },
                 new Command("Fit", Fit, Open, new Shortcut(Key.D0, ctrl)) { WhileTyping = true },
-                new Command("ZoomFull", () => ZoomAt(1 / camera.Scale, Middle), Open, new Shortcut(Key.D1, ctrl)) { WhileTyping = true },
+                new Command("ZoomFull", () => ZoomTo(1, Middle), Open, new Shortcut(Key.D1, ctrl)) { WhileTyping = true },
                 null,
                 new Command("DottedGrid", () => ShowGrid(!settings.DottedGrid), Open, new Shortcut(Key.OemQuotes, ctrl)) { WhileTyping = true, On = () => settings.DottedGrid },
-                new Command("OutlineView", () => ShowOutlines(!outlines), Edit, new Shortcut(Key.O, ctrl | shift)) { WhileTyping = true, On = () => outlines },
+                new CommandMenu("OutlineMenu",
+                    // Illustrator's key, whose redo is Ctrl+Shift+Z alone, and Figma's. In a field Ctrl+Y is still the text's own redo.
+                    new Command("OutlineView", () => ShowOutlines(!outlines), Edit, new Shortcut(Key.Y, ctrl), new Shortcut(Key.O, ctrl | shift)) { On = () => outlines },
+                    new Command("OutlineHidden", () => ChangeOutlines(() => settings.OutlineHidden = !settings.OutlineHidden), Edit) { On = () => settings.OutlineHidden },
+                    new Command("OutlineBounds", () => ChangeOutlines(() => settings.OutlineBounds = !settings.OutlineBounds), Edit) { On = () => settings.OutlineBounds }),
                 new Command("HoverOutline", ToggleHoverOutline, Open) { On = () => settings.HoverOutline }),
             new CommandMenu("WindowMenu",
                 Panel("LayersBar", () => SideSeen(LeftPanel), show => SeeSide(LeftPanel, show)),
@@ -160,14 +166,16 @@ public partial class EditorWindow
 
     // The keys (05-034): the command that has them, the arrows (1 px, Shift 10 px, as PopkaStudio main.js) and Esc during
     // a drag. While a field is typed into only the commands that allow it; nothing during a gesture but Esc. False: the
-    // key did nothing here. Public for the tests.
-    public bool EditKey(Key key, ModifierKeys modifiers)
+    // key did nothing here. repeat: the key is held down; a switch turns once for a press. Public for the tests.
+    public bool EditKey(Key key, ModifierKeys modifiers, bool repeat = false)
     {
         if (RowDragging) { if (key == Key.Escape) EndRowDrag(); return true; }
         bool typing = Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase;
         if (tool is not null && !typing) { if (key == Key.Escape) FinishTool(commit: false); return true; }
         if (commands.Values.FirstOrDefault(command => command.Has(key, modifiers)) is { } command)
-            return (!typing || command.WhileTyping) && command.Run();
+            return (!typing || command.WhileTyping) && (repeat && command.On is not null || command.Run());
+        // Held down it would open again what it has just closed
+        if (key == Key.Enter && modifiers == ModifierKeys.None && !typing && !repeat && CanvasHasKeys) return commands["EditText"].Run();
         if (typing || WelcomeOpen || modifiers is not (ModifierKeys.None or ModifierKeys.Shift) || !session.CanEdit || session.Selection is null) return false;
         int step = modifiers == ModifierKeys.Shift ? 10 : 1;
         (int dx, int dy) = key switch
@@ -246,12 +254,21 @@ public partial class EditorWindow
         Surface.Invalidate();
     }
 
-    // The edges of the layers instead of their look, in Design (05-105). It lasts until it is switched off or the window
-    // closes: a project opened the next day without its colours would look broken.
+    // The layers in lines instead of their look, in Design (05-105). It lasts until it is switched off or the window
+    // closes: a project opened the next day without its colours would look broken. What it shows besides is kept (05-117).
     private void ShowOutlines(bool shown)
     {
         outlines = shown;
-        UpdateControlBar();
+        UpdateStatus();
+        // The key was redo before: whoever pressed it for that has to see the way back
+        if (shown) Say(Loc.Format("OutlineOn", commands["OutlineView"].Keys));
+        Surface.Invalidate();
+    }
+
+    private void ChangeOutlines(Action change)
+    {
+        change();
+        settings.Save();
         Surface.Invalidate();
     }
 

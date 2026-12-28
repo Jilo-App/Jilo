@@ -48,7 +48,8 @@ public partial class EditorWindow : Window
     private ScreenList screenList = null!;
     private InspectorModel inspector = null!;
     private readonly AppSettings settings = AppSettings.Current;
-    private Camera camera = new(1, 0, 0);
+    private Camera seen = new(1, 0, 0);
+    private Camera camera { get => seen; set { seen = value; words?.Place(); } }  // words being typed go with the view
     private bool fitted = true;          // the view follows the window until the user zooms or pans
     private string? hover;
     private string? hoverLink;  // Logic: the link whose end is under the mouse
@@ -75,6 +76,7 @@ public partial class EditorWindow : Window
         FieldEditor.SetCurrent(this, fields);
         InitializeComponent();
         AboutName.Text = Edition.Name;
+        SetupWords();
         SetupTools();
         SetupCommands();
         SetupKeys();
@@ -117,7 +119,7 @@ public partial class EditorWindow : Window
         Surface.LostMouseCapture += (_, _) => { EndTool(commit: tool?.CommitOnLostCapture == true); EndPan(); Surface.Invalidate(); };
         Closed += (_, _) =>
         {
-            StopPanFrames();
+            StopCamera();
             Loc.Instance.PropertyChanged -= languageChanged;
             Theme.Changed -= ThemeChanged;
             session.Changed -= SessionChanged;
@@ -149,7 +151,7 @@ public partial class EditorWindow : Window
     public Camera View
     {
         get => camera;
-        set { StopPanFrames(); camera = value; fitted = false; Surface.Invalidate(); }
+        set { StopCamera(); camera = value; fitted = false; Surface.Invalidate(); }
     }
 
     private void ThemeChanged()
@@ -288,7 +290,7 @@ public partial class EditorWindow : Window
         var near = ActiveTool == ToolChoice.Move && (tool is null or MoveResizeTool) && panFrom is null ? pointer : null;
         pointsNear = near is { } at && HandlesNear(at);
         CanvasRenderer.Draw(canvas, session, camera, tool, settings.HoverOutline ? hover : null, settings.DottedGrid, hoverLink,
-            near is { } mouse ? new((float)mouse.X, (float)mouse.Y) : null, outlines);
+            near is { } mouse ? new((float)mouse.X, (float)mouse.Y) : null, Outlines);
         looseTool?.DrawOver(canvas, camera);
     }
 
@@ -396,20 +398,9 @@ public partial class EditorWindow : Window
     private void Fit()
     {
         if (Surface.ActualWidth <= 0) return;
-        StopPanFrames();
+        StopCamera();
         camera = SceneLayout.Fit(session, Surface.ActualWidth, Surface.ActualHeight, Covered());
         fitted = true;
-        ShowZoom();
-        Surface.Invalidate();
-    }
-
-    private void ZoomAt(double factor, Point at)
-    {
-        StopPanFrames();
-        double scale = Math.Clamp(camera.Scale * factor, 0.05, 8);
-        double k = scale / camera.Scale;
-        camera = new Camera(scale, at.X - (at.X - camera.X) * k, at.Y - (at.Y - camera.Y) * k);
-        fitted = false;
         ShowZoom();
         Surface.Invalidate();
     }
@@ -420,6 +411,7 @@ public partial class EditorWindow : Window
 
     private void SetMode(EditorMode mode)
     {
+        fields.Finish();  // what is being typed is applied first, by a key too
         if (session.Trying) ToggleTry();
         session.SetMode(mode);
     }
@@ -433,7 +425,7 @@ public partial class EditorWindow : Window
         double cy = (Surface.ActualHeight + inset.Top - inset.Bottom) / 2;
         double scale = Math.Min(Math.Max(1, Surface.ActualWidth - inset.Left - inset.Right - 48) / session.Size.Width,
             Math.Max(1, Surface.ActualHeight - inset.Top - inset.Bottom - 96) / session.Size.Height);
-        StopPanFrames();
+        StopCamera();
         camera = new Camera(scale, cx - (page.X + session.Size.Width / 2.0) * scale,
             cy - (page.Y + session.Size.Height / 2.0) * scale);
         ShowZoom();
@@ -443,11 +435,13 @@ public partial class EditorWindow : Window
 
     private void ToggleTry()
     {
+        fields.Finish();
         if (session.Trying)
         {
             session.StopTry();
             if (beforeTry is { } previous)
             {
+                StopCamera();
                 (camera, fitted) = previous;
                 beforeTry = null;
                 ShowZoom();
@@ -458,6 +452,7 @@ public partial class EditorWindow : Window
         }
         try
         {
+            FinishZoom();
             beforeTry = (camera, fitted);
             session.StartTry();
             Fit();
@@ -526,7 +521,7 @@ public partial class EditorWindow : Window
             else if (key == Key.Escape || commands["SettingsCommand"].Has(key, modifiers)) { ShowSettings(false); e.Handled = true; }
             return;
         }
-        if (EditKey(key, modifiers)) { e.Handled = true; return; }
+        if (EditKey(key, modifiers, e.IsRepeat)) { e.Handled = true; return; }
         if (key == Key.F10 && modifiers == ModifierKeys.None) { OpenMenu(); e.Handled = true; return; }
         if (WelcomeOpen) { if (key == Key.Escape && canResume) { CloseWelcome(); e.Handled = true; } return; }
         if (Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase || modifiers != ModifierKeys.None) return;
@@ -575,13 +570,15 @@ public partial class EditorWindow : Window
     // no mouse: the handlers call the same three.
     public void Press(Point at, ModifierKeys modifiers, bool twice = false)
     {
-        var press = CanvasInput.Press(session, camera, ActiveTool, at.X, at.Y, twice, modifiers.HasFlag(ModifierKeys.Shift), modifiers.HasFlag(ModifierKeys.Alt), modifiers.HasFlag(ModifierKeys.Control));
+        words.Finish();  // the click that leaves the words does its own work too
+        var press = CanvasInput.Press(session, camera, ActiveTool, at.X, at.Y, twice, modifiers.HasFlag(ModifierKeys.Shift), modifiers.HasFlag(ModifierKeys.Alt), modifiers.HasFlag(ModifierKeys.Control), Outlines);
         if (press.Canvas) { PressCanvas(at); return; }
         BeginTool(press.Tool);
         if (press.Tool is not null) heldFrom = at;
         if (press.Pan) StartPan(at);
         clickedFrom = press.Pan && ActiveTool == ToolChoice.Move ? at : null;
         if (press.FocusScreen) FocusScreen();
+        if (press.Text is { } text) EditText(text, at);
     }
 
     private void SurfaceMove(object sender, MouseEventArgs e) => PointAt(e.GetPosition(Surface));
@@ -608,7 +605,7 @@ public partial class EditorWindow : Window
         }
         if (tool is not null) { DragTo(at, Keyboard.Modifiers); return; }
         if (ActiveTool != ToolChoice.Move) return;
-        var under = CanvasInput.Hover(session, camera, at.X, at.Y);
+        var under = CanvasInput.Hover(session, camera, at.X, at.Y, Outlines);
         Surface.Cursor = under.Link is not null ? Cursors.Hand : SmartCursor(under.Smart) ?? GripCursor(under.Grip);
         if (under.Layer != hover || under.Link != hoverLink || pointsNear || HandlesNear(at))
         {
@@ -656,6 +653,7 @@ public partial class EditorWindow : Window
     {
         if (next is null) return;
         EndTool(commit: false);
+        StopZoom();  // a gesture measures by the scale it began at
         tool = next;
         if (next.ScrollsAtEdge) CompositionTarget.Rendering += EdgeFrame;
         if (next.PulledLink is not null) hoverLink = null;  // the arrow has left the place it was found at
@@ -704,10 +702,13 @@ public partial class EditorWindow : Window
         bool returnToMove = tool?.ReturnToMoveOnFinish == true;
         var canvas = tool as DrawCanvasTool;
         var (held, loose, at) = (tool, commit ? tool?.LooseEnds ?? [] : [], heldAt);
+        var click = heldAt ?? heldFrom;
         EndTool(commit, released: commit);
         if (loose.Count > 0 && at is { } end) AskTarget(held!, loose, end);
         if (canvas is not null && commit) CanvasDrawn(canvas.Made);
         if (returnToMove) ChooseTool(ToolChoice.Move);
+        // A text just made waits for its words, one that was clicked is edited (05-118)
+        if (commit && held?.Typed is { } typed) EditText(typed.Key, typed.AtClick ? click : null);
     }
 
     // A drag of a known layer without looking under the mouse, for the tests
@@ -726,6 +727,7 @@ public partial class EditorWindow : Window
             if (clickedFrom is { } first && (at - first).Length > ClickReach) clickedFrom = null;
             if (panTarget is null) CompositionTarget.Rendering += PanFrame;
             panTarget = (panTarget ?? new Point(camera.X, camera.Y)) + (at - from);
+            zoom.Shift(at.X - from.X, at.Y - from.Y);
             panFrom = at;
             fitted = false;
             return;
@@ -837,8 +839,6 @@ public partial class EditorWindow : Window
         _ => null
     };
 
-    private void SurfaceWheel(object sender, MouseWheelEventArgs e) => ZoomAt(Math.Exp(e.Delta / 120.0 * 0.15), e.GetPosition(Surface));
-
     private void StartPan(Point at)
     {
         EndPan();
@@ -887,8 +887,6 @@ public partial class EditorWindow : Window
         MoveCamera(target);
     }
 
-    private void ZoomIn(object sender, RoutedEventArgs e) => ZoomAt(1.25, Middle);
-    private void ZoomOut(object sender, RoutedEventArgs e) => ZoomAt(0.8, Middle);
     private void FitClick(object sender, RoutedEventArgs e) => Fit();
 
     // "Press → Audio", "Press → show Volume", "Release → hide Volume"

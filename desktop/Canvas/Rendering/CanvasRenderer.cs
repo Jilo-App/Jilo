@@ -50,6 +50,8 @@ public readonly record struct Camera(double Scale, double X, double Y)
 {
     public SKPoint ToView(double x, double y) => new((float)(x * Scale + X), (float)(y * Scale + Y));
     public (double X, double Y) ToWorld(double x, double y) => ((x - X) / Scale, (y - Y) / Scale);
+    // Another scale with this point of the window kept in place
+    public Camera ZoomedAt(double scale, double x, double y) => new(scale, x - (x - X) * scale / Scale, y - (y - Y) * scale / Scale);
 }
 
 public sealed record Placed(ScreenView Screen, double X, double Y);
@@ -179,7 +181,7 @@ public static class CanvasRenderer
 
     // The canvas with the gesture under way, whichever tool it is: the tool says what it changes and draws the rest over.
     public static void Draw(SKCanvas canvas, EditorSession session, Camera camera, ICanvasTool? tool, string? hover, bool dots, string? linkEnd,
-        SKPoint? pointer = null, bool outlines = false)
+        SKPoint? pointer = null, OutlineLook? outlines = null)
     {
         Draw(canvas, session, camera, hover, dots, tool?.Preview, linkEnd, tool?.PulledLink, frames: tool?.HidesFrames != true, pointer, outlines);
         tool?.DrawOver(canvas, camera);
@@ -188,16 +190,16 @@ public static class CanvasRenderer
     // linkEnd: the link whose end is under the mouse. pulledLink: its end is being dragged, so its tool draws it.
     // frames: the hover and selection frames. pointer: the mouse when it can take a corner of the selection.
     // dots: PopkaStudio's field (studio.css .viewport): a 1 px dot every 18 px, white at 5.5 %, fixed to the window.
-    // outlines: Design shows the edges of the layers alone (OutlineView). Logic and Try always look as they are.
+    // outlines: Design shows the layers in lines (OutlineView), null in their colours. Logic and Try always look as they are.
     public static void Draw(SKCanvas canvas, EditorSession session, Camera camera, string? hover, bool dots = false,
         DragPreview? drag = null, string? linkEnd = null, string? pulledLink = null, bool frames = true, SKPoint? pointer = null,
-        bool outlines = false)
+        OutlineLook? outlines = null)
     {
         DrawField(canvas, dots);
         var placed = SceneLayout.Place(session);
         var size = session.Size;
         bool logic = session.Mode == EditorMode.Logic && !session.Trying;
-        outlines &= session.Mode == EditorMode.Design && !session.Trying;
+        if (!OutlineView.Works(session)) outlines = null;
         float pixels = canvas.TotalMatrix.ScaleX;
         foreach (var p in placed)
         {
@@ -225,9 +227,13 @@ public static class CanvasRenderer
                 canvas.Translate(origin.X, origin.Y);
                 canvas.Scale((float)camera.Scale);
                 bool touchedByDrag = drag is not null && (ReferenceEquals(drag.Screen, p.Screen) || ReferenceEquals(drag.Target, p.Screen));
-                if (outlines) OutlineView.DrawScreen(canvas, p.Screen, size, drag, pixels);
+                if (outlines is not null)
+                {
+                    using var page = new SKPaint { Color = Palette.Ring };
+                    canvas.DrawRect(0, 0, size.Width, size.Height, page);
+                }
                 else if (!logic && !session.Trying && !touchedByDrag && p.Screen.Layers.Count >= 256 &&
-                    session.ShownState == "normal" && (ParseColor(p.Screen.Background) ?? Palette.Page).Alpha == 255)
+                    session.ShownState == "normal" && session.TextEdited is null && (ParseColor(p.Screen.Background) ?? Palette.Page).Alpha == 255)
                     DrawStablePage(canvas, session, p.Screen, size);
                 else DrawScreen(canvas, session, p.Screen, size, drag);
                 if (session.Trying && session.TryPopup is { } popup) DrawLayers(canvas, session, session.Screen(popup));
@@ -236,6 +242,9 @@ public static class CanvasRenderer
             if ((logic || placed.Count > 1) && SceneLayout.NameLift(session, camera, placed, p) is { } lift)
                 DrawName(canvas, p.Screen, rect.MidX, rect.Top - (float)lift, (float)SceneLayout.NameWidth(session, camera), p.Screen.Key == session.ActiveScreen);
         }
+        // Over all the pages: a layer may stand out of its own onto the next
+        if (outlines is not null)
+            foreach (var p in placed) In(p, () => OutlineView.DrawScreen(canvas, session, p.Screen, drag, pixels, outlines));
         if (session.Trying) return;
         if (logic) LinkCurves.Draw(canvas, session, camera, placed, linkEnd, pulledLink);
         if (drag is not null)
@@ -243,12 +252,10 @@ public static class CanvasRenderer
             var target = placed.First(p => p.Screen == drag.Target);
             if (drag.InGap)
             {
-                var at = camera.ToView(target.X, target.Y);
-                canvas.Save();
-                canvas.Translate(at.X, at.Y);
-                canvas.Scale((float)camera.Scale);
-                if (outlines) OutlineView.DrawMoving(canvas, drag, pixels); else drag.DrawMoving(canvas, session);
-                canvas.Restore();
+                In(target, () =>
+                {
+                    if (outlines is not null) OutlineView.DrawMoving(canvas, session, drag, pixels, outlines); else drag.DrawMoving(canvas, session);
+                });
             }
             drag.Guides.Draw(canvas, camera, target);
         }
@@ -261,7 +268,19 @@ public static class CanvasRenderer
             GroupFrame(canvas, session, camera, placed, drag, pointer);
             if (drag is null) SmartHandles.Draw(canvas, session, camera, pointer);
         }
-        else if (session.Selection is { } selected) Frame(canvas, session, camera, placed, selected, FrameLine, !logic && !session.SelectionLocked, drag, pointer);
+        else if (session.Selection is { } selected) Frame(canvas, session, camera, placed, selected, FrameLine,
+            !logic && !session.SelectionLocked && session.TextEdited is null, drag, pointer);  // no corners round words being typed
+
+        // In the panel pixels of a page, not cut to it
+        void In(Placed page, Action draw)
+        {
+            var at = camera.ToView(page.X, page.Y);
+            canvas.Save();
+            canvas.Translate(at.X, at.Y);
+            canvas.Scale((float)camera.Scale);
+            draw();
+            canvas.Restore();
+        }
     }
 
     public const float DotStep = 18;
@@ -486,7 +505,7 @@ public static class CanvasRenderer
         string state = LayerPainters.State(session, screen);
         if (!Pictures.TryGetValue(screen, out var recorded) || recorded.State != state)
         {
-            var picture = screen.Layers.Count >= 256 && !session.Trying && session.ShownState == "normal"
+            var picture = screen.Layers.Count >= 256 && !session.Trying && session.ShownState == "normal" && session.TextEdited is null
                 ? RecordDenseLayers(session, screen.Layers)
                 : RecordLayers(session, screen.Layers);
             recorded = new Recorded(state, picture);

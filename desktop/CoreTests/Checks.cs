@@ -54,6 +54,9 @@ internal static partial class Program
         CheckHistory(doc);
         CheckStorage(doc, dir);
         CheckVersions(dir);
+        CheckProjectV5(dir);
+        CheckInstanceEditing(dir);
+        CheckComponentInstances(dir);
         CheckProjectSetup();
         CheckHistoryMemory();
         CheckSpeed(dir);
@@ -73,6 +76,7 @@ internal static partial class Program
         CheckCatalog();
         CheckTry();
         CheckShownState();
+        CheckTexts();
         CheckLogic(doc);
     }
 }
