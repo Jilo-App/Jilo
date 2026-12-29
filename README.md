@@ -35,7 +35,7 @@ A drawing tool shows how a screen looks. Jilo also shows how it behaves. You wor
 *Jilo* is an Uzbek word for shine. The two layers in the logo are design and logic, and the glint sits where they meet.
 
 > [!NOTE]
-> **Early preview.** You can build, link, try and save projects with many screens today. There is no release or installer yet, and the `.jilo` format may still change. Projects run inside the editor only.
+> **Early preview.** You can build, link, try and save projects with many screens today. The `.jilo` format may still change. Projects run inside the editor only.
 
 ## Projects
 
@@ -104,10 +104,11 @@ Press the buttons as a visitor would. Pages switch, popups open and close, slide
 
 ## Install
 
-Jilo runs on Windows x64. There is no release yet.
+Jilo runs on Windows x64.
 
 | Option | You need | How |
 | :-- | :-- | :-- |
+| **Installer** | Nothing else, .NET is included | Download `Jilo-Setup` from the [newest release](https://github.com/Jilo-App/jilo/releases) and run it. It needs no administrator rights. The installer is not signed, so Windows SmartScreen may warn you. |
 | **Preview build** | [.NET 10 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/10.0) and a GitHub account | Open the latest successful [build on `main`](https://github.com/Jilo-App/jilo/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess), download `Jilo-win-x64` (kept for seven days), extract it and run `Jilo.exe`. |
 | **From source** | Git and [.NET 10 SDK x64](https://dotnet.microsoft.com/download/dotnet/10.0) | Run the commands below. |
 
@@ -119,7 +120,7 @@ cd jilo
 dotnet run --project desktop/Windows -c Release
 ```
 
-To get a folder with `Jilo.exe`, run `.\build.ps1`. It writes to `artifacts\Jilo`. Add `-Test` to run the checks as well.
+To get a folder with `Jilo.exe`, run `.\build.ps1`. It writes to `artifacts\Jilo`. Add `-Test` to run the checks as well. How to build the installer is described [in Russian](desktop/Installer/README.ru.md).
 
 ### Your first two minutes
 
