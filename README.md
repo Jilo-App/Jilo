@@ -201,6 +201,8 @@ These guides are in Russian for now.
 | [Project format](docs/schema-4.ru.md) | What a `.jilo` file holds and how earlier versions are converted |
 | [Shared core](docs/shared-core.ru.md) | How Jilo and Extron GUI Studio share changes |
 | [Window tests](docs/window-tests.ru.md) | What the checks cover |
+| [Exchange with Figma](docs/figma.ru.md) | Plan: what the experiments showed and the steps |
+| [Jilo for macOS](docs/macos.ru.md) | Plan: research, choice of technology and the steps |
 
 ## Contributing
 

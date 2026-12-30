@@ -199,6 +199,8 @@ Jilo вырос из [Extron GUI Studio](https://github.com/Elguajo/Extron-GUI-S
 | [Формат проекта](docs/schema-4.ru.md) | Что лежит в `.jilo` и как переводятся прежние версии |
 | [Общее ядро](docs/shared-core.ru.md) | Как Jilo и Extron GUI Studio обмениваются изменениями |
 | [Оконные проверки](docs/window-tests.ru.md) | Что покрывают тесты |
+| [Обмен с Figma](docs/figma.ru.md) | План: что уже проверено опытом и шаги |
+| [Jilo для macOS](docs/macos.ru.md) | План: исследование, выбор технологии и шаги |
 
 ## Как помочь
 
