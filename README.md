@@ -112,6 +112,12 @@ Jilo runs on Windows x64.
 | **Preview build** | [.NET 10 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/10.0) and a GitHub account | Open the latest successful [build on `main`](https://github.com/Jilo-App/jilo/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess), download `Jilo-win-x64` (kept for seven days), extract it and run `Jilo.exe`. |
 | **From source** | Git and [.NET 10 SDK x64](https://dotnet.microsoft.com/download/dotnet/10.0) | Run the commands below. |
 
+### Updates
+
+Install Jilo 0.1.1-dev manually when upgrading from 0.1.0-dev. Later Dev updates appear in the title bar. Choose **Update available** to download the installer while you work. Then choose **Update and restart** and save changes when prompted. Cancel keeps your project open. Jilo checks the signed update description and downloaded installer before installation.
+
+ZIP previews and source builds still require manual updates.
+
 ### Run from source
 
 ```powershell
