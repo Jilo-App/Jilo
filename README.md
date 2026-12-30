@@ -108,7 +108,7 @@ Jilo runs on Windows x64.
 
 | Option | You need | How |
 | :-- | :-- | :-- |
-| **Installer** | Nothing else, .NET is included | Download `Jilo-Setup` from the [newest release](https://github.com/Jilo-App/jilo/releases) and run it. It needs no administrator rights. The installer is not signed, so Windows SmartScreen may warn you. |
+| **Installer** | Nothing else, .NET is included | Download `Jilo-Setup` from the [Dev release 0.1.1](https://github.com/Jilo-App/jilo/releases/tag/v0.1.1-dev) and run it. It needs no administrator rights. The installer is not signed, so Windows SmartScreen may warn you. |
 | **Preview build** | [.NET 10 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/10.0) and a GitHub account | Open the latest successful [build on `main`](https://github.com/Jilo-App/jilo/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess), download `Jilo-win-x64` (kept for seven days), extract it and run `Jilo.exe`. |
 | **From source** | Git and [.NET 10 SDK x64](https://dotnet.microsoft.com/download/dotnet/10.0) | Run the commands below. |
 

@@ -108,7 +108,7 @@ Jilo работает в Windows x64.
 
 | Вариант | Что нужно | Как |
 | :-- | :-- | :-- |
-| **Установщик** | Больше ничего, .NET уже внутри | Скачайте `Jilo-Setup` из [последнего выпуска](https://github.com/Jilo-App/jilo/releases) и запустите. Права администратора не нужны. Установщик не подписан, поэтому Windows SmartScreen может показать предупреждение. |
+| **Установщик** | Больше ничего, .NET уже внутри | Скачайте `Jilo-Setup` из [выпуска Dev 0.1.1](https://github.com/Jilo-App/jilo/releases/tag/v0.1.1-dev) и запустите. Права администратора не нужны. Установщик не подписан, поэтому Windows SmartScreen может показать предупреждение. |
 | **Тестовая сборка** | [.NET 10 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/10.0) и аккаунт GitHub | Откройте последнюю успешную [сборку `main`](https://github.com/Jilo-App/jilo/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess), скачайте `Jilo-win-x64` (хранится семь дней), распакуйте и запустите `Jilo.exe`. |
 | **Из исходников** | Git и [.NET 10 SDK x64](https://dotnet.microsoft.com/download/dotnet/10.0) | Выполните команды ниже. |
 
