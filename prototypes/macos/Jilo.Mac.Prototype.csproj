@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Jilo.MacPrototype</RootNamespace>
+    <AssemblyName>JiloMacPrototype</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../desktop/Canvas/Editor.Canvas.csproj" />
+    <!-- The same large project as in desktop/Bench, so that the measurements can stand side by side -->
+    <Compile Include="../../desktop/CoreTests/LargeProject.cs" Link="LargeProject.cs" />
+    <Content Include="../../desktop/CoreTests/Versions/home-no-envelope.json" Link="Versions/home-no-envelope.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <!-- Avalonia 12.2.2 is released with 3.119.4; the canvas needs this one -->
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.macOS" Version="4.159.0" />
+  </ItemGroup>
+</Project>
