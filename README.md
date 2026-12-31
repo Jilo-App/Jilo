@@ -65,6 +65,8 @@ Edges and centers snap to the screen and to neighboring layers, and equal gaps s
 
 Select several layers with **Shift** or a marquee, and one value goes to all of them. Align them to each other or to the screen, set equal gaps, give them the same size, or tidy them up into a row, a column or a grid. The fields accept fractions of a pixel, so three layers can share a width that does not divide evenly.
 
+The buttons beside **Rotation** turn the selection by 90° or flip it: two clicks make a vertical fader out of a volume row, and every text stays level.
+
 <div align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/selection-dark.png">
@@ -72,7 +74,7 @@ Select several layers with **Shift** or a marquee, and one value goes to all of 
 </picture>
 </div>
 
-The window adapts to you. Panels dock at either edge, float, share one place as tabs or move to a second monitor. You choose which tools stand in them and which keys call them. The theme is dark or light, the interface English or Russian.
+The window adapts to you. Panels dock at either edge, float, share one place as tabs or move to a second monitor. **Window → Workspace** keeps a layout under a name. You choose which tools stand in the panels and which keys call them. The theme is dark or light, the interface English or Russian.
 
 ## Logic
 
@@ -83,7 +85,7 @@ All pages and popups sit side by side, and every link is an arrow. Press **L** a
   <img src="docs/screenshots/logic-light.png" alt="Logic with the five pages and the popup of the Restaurant example; the arrow of the selected Audio button is bright, the others are pale, and the inspector shows Press to Hall audio" width="100%">
 </picture>
 
-Drag a screen by its name to arrange the map. In a large project press **Ctrl+K** and type the name of a screen, a layer or a command.
+Drag a screen by its name to arrange the map. In a large project press **Ctrl+K** and type the name of a screen, a layer or a command. **Ctrl+F** looks through the screens and layers alone.
 
 ## Try
 
@@ -108,13 +110,13 @@ Jilo runs on Windows x64.
 
 | Option | You need | How |
 | :-- | :-- | :-- |
-| **Installer** | Nothing else, .NET is included | Download `Jilo-Setup` from the [Dev release 0.1.1](https://github.com/Jilo-App/jilo/releases/tag/v0.1.1-dev) and run it. It needs no administrator rights. The installer is not signed, so Windows SmartScreen may warn you. |
+| **Installer** | Nothing else, .NET is included | Download `Jilo-Setup` from the [Dev release 0.1.2](https://github.com/Jilo-App/jilo/releases/tag/v0.1.2-dev) and run it. It needs no administrator rights. The installer is not signed, so Windows SmartScreen may warn you. |
 | **Preview build** | [.NET 10 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/10.0) and a GitHub account | Open the latest successful [build on `main`](https://github.com/Jilo-App/jilo/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess), download `Jilo-win-x64` (kept for seven days), extract it and run `Jilo.exe`. |
 | **From source** | Git and [.NET 10 SDK x64](https://dotnet.microsoft.com/download/dotnet/10.0) | Run the commands below. |
 
 ### Updates
 
-Install Jilo 0.1.1-dev manually when upgrading from 0.1.0-dev. Later Dev updates appear in the title bar. Choose **Update available** to download the installer while you work. Then choose **Update and restart** and save changes when prompted. Cancel keeps your project open. Jilo checks the signed update description and downloaded installer before installation.
+From 0.1.1-dev on, Dev updates appear in the title bar. Coming from 0.1.0-dev, run the installer once. Choose **Update available** to download the installer while you work. Then choose **Update and restart** and save changes when prompted. Cancel keeps your project open. Jilo checks the signed update description and downloaded installer before installation.
 
 ZIP previews and source builds still require manual updates.
 
@@ -152,6 +154,7 @@ The restaurant is made up. **Boardroom** is a smaller example to start with.
 | **Alt+A** · **H** · **D** | Align left · center · right |
 | **Alt+W** · **V** · **S** | Align top · middle · bottom |
 | **Ctrl+Alt+H** · **Ctrl+Alt+V** | Equal horizontal · vertical gaps |
+| **Shift+H** · **Shift+V** | Flip horizontal · vertical |
 | **Ctrl+]** · **Ctrl+[** | One step forward · back, with **Shift** to the front · to the back |
 | **Arrows** · **Shift+Arrows** | Move by 1 px · 10 px |
 | **Ctrl+A** · **Ctrl+D** · **Delete** | Select the whole screen · duplicate or repeat the last copy · delete |
@@ -165,9 +168,10 @@ The restaurant is made up. **Boardroom** is a smaller example to start with.
 | **Ctrl+N** · **Ctrl+O** · **Ctrl+S** | New canvas · open · save |
 | **Ctrl+Tab** · **Ctrl+Shift+Tab** · **Ctrl+W** | Next · previous · close tab |
 | **Ctrl+K** · **F10** · **Ctrl+/** | Find anything · open the menu · all shortcuts |
+| **Ctrl+F** | Find a screen or a layer |
 | **Ctrl+=** · **Ctrl+-** · **Ctrl+0** · **Ctrl+1** | Zoom in · out · fit everything · 100% |
 | **Ctrl+\\** · **Ctrl+'** | Canvas only · dot grid |
-| **Ctrl+Alt+0** | Put the panels back |
+| **Ctrl+Alt+0** | Reset the workspace |
 | **Ctrl+,** | Settings |
 
 These are the usual keys. Choose your own in **Settings → Keys**.
@@ -192,7 +196,7 @@ Jilo grew out of [Extron GUI Studio](https://github.com/Elguajo/Extron-GUI-Studi
 
 ## Documentation
 
-These guides are in Russian for now.
+What changed in each version is in the [release notes](RELEASE_NOTES.md). These guides are in Russian for now.
 
 | Read | To find |
 | :-- | :-- |
