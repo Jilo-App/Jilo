@@ -153,7 +153,7 @@ public partial class EditorWindow
         if (IsLoaded) OfferRecovery();
     }
 
-    private void Attach(ProjectFile next) => Attach(new ProjectTab(next, new EditorSession(next.Saved), Sample(next.Path)));
+    private void Attach(ProjectFile next) => Attach(new ProjectTab(next, new EditorSession(next.Saved), Sample(next.Path) || next.Packed));
 
     private void Attach(ProjectTab fresh)
     {
@@ -170,6 +170,7 @@ public partial class EditorWindow
         inspector = new(session);
         screenList = new(session, screenList?.PopupsOpen ?? true);
         status = new(session);
+        SearchIn(session);
         session.Changed += SessionChanged;
         session.StateShown += StateShown;
     }

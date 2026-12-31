@@ -14,6 +14,7 @@ internal static partial class Program
         {
             CheckEditor(doc);
             CheckProjectWindow(dir);
+            CheckPackedProject(dir);
             CheckMainScenario(doc, dir);
             CheckMoveResize(doc);
             CheckPanelActions(doc);
@@ -46,6 +47,7 @@ internal static partial class Program
         },
         ["--toolbar"] = (_, _) => { CheckToolbar(); CheckUsualTools(); CheckPanelSections(); },
         ["--sides"] = (_, _) => { CheckSidePanels(); CheckSideTabs(); CheckSideWindows(); },
+        ["--lists"] = (_, dir) => CheckListHeads(dir),
         ["--status"] = (_, dir) => { CheckStatusLine(dir); CheckRowHover(dir); CheckLayerRows(dir); },
         ["--top"] = (_, dir) => { CheckTopBar(dir); CheckAbout(); },
         ["--tabs"] = (_, dir) => { CheckTabs(dir); CheckNewCanvas(dir); },
@@ -56,6 +58,7 @@ internal static partial class Program
         ["--theme"] = (_, dir) => { CheckThemes(dir); CheckCards(); },
         ["--dpi"] = (_, _) => { CheckDpi(); CheckCanvasLoss(); },
         ["--names"] = (_, _) => CheckAutomationNames(),
+        ["--tips"] = (_, _) => CheckTips(),
         ["--updates"] = (_, dir) => CheckUpdates(dir)
     };
 

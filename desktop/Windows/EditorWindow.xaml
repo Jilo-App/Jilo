@@ -401,6 +401,80 @@
     </Setter.Value>
    </Setter>
   </Style>
+  <!-- The head of Screens and of Layers (05-122), as Figma's Pages: a click folds the list away. The arrow stands left of the
+       words: always while folded, otherwise under the mouse -->
+  <Style x:Key="ListHead" TargetType="ToggleButton">
+   <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+   <Setter Property="FocusVisualStyle" Value="{StaticResource FocusLine}"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Height" Value="28"/>
+   <Setter Property="Margin" Value="-10,0,0,0"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="ToggleButton">
+      <Grid Background="Transparent">
+       <Path x:Name="Arrow" Data="M0.8,0.8 L3.8,3.8 L0.8,6.8" Width="5" Height="8" Margin="2,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Stroke="{DynamicResource Dim}" StrokeThickness="1.3"
+             StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" RenderTransformOrigin="0.5,0.5"/>
+       <TextBlock Style="{StaticResource H2}" Text="{TemplateBinding Content}" Margin="10,0,4,0" TextTrimming="CharacterEllipsis"/>
+      </Grid>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsChecked" Value="True">
+        <Setter TargetName="Arrow" Property="RenderTransform"><Setter.Value><RotateTransform Angle="90"/></Setter.Value></Setter>
+        <Setter TargetName="Arrow" Property="Visibility" Value="Hidden"/>
+       </Trigger>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Arrow" Property="Visibility" Value="Visible"/></Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Arrow" Property="Visibility" Value="Visible"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+  <!-- A line of the search in the left panel: the head of a group with its arrow and count, or a result with its picture -->
+  <Style x:Key="FoundLine" TargetType="Button">
+   <Setter Property="Focusable" Value="False"/>
+   <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border x:Name="B" MinHeight="32" Margin="0,0,0,2" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="7" Padding="8,5,4,5">
+       <DockPanel>
+        <TextBlock x:Name="Number" DockPanel.Dock="Right" Text="{Binding Count}" Foreground="{DynamicResource Dim}" VerticalAlignment="Center" Margin="8,0,4,0" Visibility="Collapsed"/>
+        <Path x:Name="Picture" Style="{StaticResource Icon}" Data="{Binding Icon}" Stroke="{DynamicResource Dim}" Margin="0,0,14,0"/>
+        <StackPanel VerticalAlignment="Center">
+         <TextBlock x:Name="Words" local:FoundLine.Parts="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+         <TextBlock x:Name="Second" local:FoundLine.Parts="{Binding Note}" FontSize="12" Foreground="{DynamicResource Dim}" TextTrimming="CharacterEllipsis" Visibility="{Binding NoteShown}"/>
+        </StackPanel>
+       </DockPanel>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="Background" Value="{DynamicResource Panel2}"/></Trigger>
+       <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+        <Setter TargetName="B" Property="Background" Value="{DynamicResource AccentSoft}"/>
+        <Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource AccentLine}"/>
+       </DataTrigger>
+       <DataTrigger Binding="{Binding Head}" Value="True">
+        <Setter TargetName="Number" Property="Visibility" Value="Visible"/>
+        <Setter TargetName="Words" Property="FontWeight" Value="SemiBold"/>
+        <Setter TargetName="B" Property="Padding" Value="0,5,4,5"/>
+        <Setter TargetName="Picture" Property="Margin" Value="0,0,4,0"/>
+       </DataTrigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+  <!-- A button with a picture alone, in the heads of the lists and in the search over them -->
+  <Style x:Key="HeadButton" TargetType="Button" BasedOn="{StaticResource Flat}">
+   <Setter Property="Width" Value="28"/>
+   <Setter Property="Height" Value="28"/>
+   <Setter Property="Padding" Value="0"/>
+   <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+   <Setter Property="ContentTemplate">
+    <Setter.Value><DataTemplate><Path Style="{StaticResource Icon}" Data="{Binding}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></DataTemplate></Setter.Value>
+   </Setter>
+  </Style>
+  <GeometryGroup x:Key="IconAdd"><PathGeometry Figures="M8,3 V13 M3,8 H13"/></GeometryGroup>
+  <GeometryGroup x:Key="IconUp"><PathGeometry Figures="M4,10 L8,6 L12,10"/></GeometryGroup>
   <!-- A field one clicks: the line turns accent under the mouse -->
   <Style x:Key="FieldButton" TargetType="Button">
    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusLine}"/>
@@ -597,7 +671,6 @@
    <Setter Property="Height" Value="32"/>
    <Setter Property="Margin" Value="1"/>
    <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
-   <Setter Property="ToolTipService.Placement" Value="Right"/>
    <Setter Property="Template">
     <Setter.Value>
      <ControlTemplate TargetType="Button">
@@ -760,6 +833,7 @@
   <GeometryGroup x:Key="IconSampleBoardroom"><PathGeometry Figures="M2,2.5 H14 V13.5 H2 Z M5,6.8 H11 V9.2 H5 Z M6.2,4.8 H9.8 M6.2,11.2 H9.8"/></GeometryGroup>
   <GeometryGroup x:Key="IconDeleteAction"><PathGeometry Figures="M3,4.5 H13 M6,4.5 V2.5 H10 V4.5 M4.5,4.5 L5,13.5 H11 L11.5,4.5 M7,7 V11 M9,7 V11"/></GeometryGroup>
   <GeometryGroup x:Key="IconSelectAll"><PathGeometry Figures="M2.5,5 V2.5 H5 M11,2.5 H13.5 V5 M13.5,11 V13.5 H11 M5,13.5 H2.5 V11 M5.5,5.5 H10.5 V10.5 H5.5 Z"/></GeometryGroup>
+  <GeometryGroup x:Key="IconFindLayers"><PathGeometry Figures="M2.5,3.5 H13.5 M2.5,7.5 H5.5 M2.5,11.5 H5.5 M11.9,11.9 L14,14"/><EllipseGeometry Center="10,10" RadiusX="2.8" RadiusY="2.8"/></GeometryGroup>
   <GeometryGroup x:Key="IconSelectSimilar"><PathGeometry Figures="M2.5,5 V2.5 H5 M11,2.5 H13.5 V5 M13.5,11 V13.5 H11 M5,13.5 H2.5 V11"/><RectangleGeometry Rect="4.6,5.8,2.6,4.4" RadiusX="0.6" RadiusY="0.6"/><RectangleGeometry Rect="8.8,5.8,2.6,4.4" RadiusX="0.6" RadiusY="0.6"/></GeometryGroup>
   <GeometryGroup x:Key="IconDeselect"><PathGeometry Figures="M2.5,5 V2.5 H5 M11,2.5 H13.5 V5 M13.5,11 V13.5 H11 M5,13.5 H2.5 V11 M6,6 L10,10 M10,6 L6,10"/></GeometryGroup>
   <GeometryGroup x:Key="IconNewPage"><PathGeometry Figures="M13.5,7 V3 H2.5 V12 H7.5 M12,9.5 V14.5 M9.5,12 H14.5"/></GeometryGroup>
@@ -1335,11 +1409,11 @@
    <StackPanel Orientation="Horizontal">
     <Border Style="{StaticResource Options}" Margin="2,0">
      <StackPanel Orientation="Horizontal">
-      <RadioButton x:Name="DesignMode" Style="{StaticResource Option}" GroupName="Mode" Checked="ModeChecked" ToolTip="{local:T DesignTip}">Design</RadioButton>
-      <RadioButton x:Name="LogicMode" Style="{StaticResource Option}" GroupName="Mode" Checked="ModeChecked" ToolTip="{local:T LogicTip}">Logic</RadioButton>
+      <RadioButton x:Name="DesignMode" Style="{StaticResource Option}" GroupName="Mode" Checked="ModeChecked">Design</RadioButton>
+      <RadioButton x:Name="LogicMode" Style="{StaticResource Option}" GroupName="Mode" Checked="ModeChecked">Logic</RadioButton>
      </StackPanel>
     </Border>
-    <Button x:Name="TryButton" Style="{StaticResource Flat}" Margin="0,1" FontSize="12" Click="TryClick" ToolTip="{local:T TryTip}">▶ Try</Button>
+    <Button x:Name="TryButton" Style="{StaticResource Flat}" Margin="0,1" FontSize="12" Click="TryClick">▶ Try</Button>
    </StackPanel>
   </local:Card>
 
@@ -1349,17 +1423,18 @@
     <Grid.RowDefinitions>
      <RowDefinition x:Name="ScreensRow" Height="2*" MinHeight="80"/>
      <RowDefinition Height="9"/>
-     <RowDefinition Height="3*" MinHeight="80"/>
+     <RowDefinition x:Name="LayersRow" Height="3*" MinHeight="80"/>
     </Grid.RowDefinitions>
 
     <!-- Screens -->
     <DockPanel x:Name="ScreensPanel" Margin="10,8,10,0">
-     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-      <Button x:Name="NewScreenButton" DockPanel.Dock="Right" Style="{StaticResource Ghost}" Click="ScreensMenuClick" ToolTip="{local:T NewTip}" Margin="0,-4,-4,-4" Content="{local:T New}"/>
-      <TextBlock Style="{StaticResource H2}" Text="{local:T ScreensHead}"/>
+     <DockPanel x:Name="ScreensHeadRow" DockPanel.Dock="Top" Margin="0,-4,0,6">
+      <Button x:Name="NewScreenButton" DockPanel.Dock="Right" Style="{StaticResource HeadButton}" Click="ScreensMenuClick" ToolTip="{local:T NewTip}" AutomationProperties.Name="{local:T NewTip}" Margin="0,0,-4,0" Content="{StaticResource IconAdd}"/>
+      <Button x:Name="LayerSearchButton" DockPanel.Dock="Right" Style="{StaticResource HeadButton}" Click="LayerSearchClick" AutomationProperties.Name="{local:T FindLayers}" Content="{StaticResource IconFind}"/>
+      <ToggleButton x:Name="ScreensHead" Style="{StaticResource ListHead}" Checked="ListHeadToggled" Unchecked="ListHeadToggled"/>
      </DockPanel>
-     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-      <ItemsControl x:Name="ScreenRows">
+     <ScrollViewer x:Name="ScreensScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <ItemsControl x:Name="ScreenRows" VerticalAlignment="Top">
        <ItemsControl.ItemTemplate>
         <DataTemplate><Button Style="{StaticResource SideRow}" Click="ScreenRowClick" MouseRightButtonUp="ScreenMenu" AutomationProperties.Name="{Binding Name}"/></DataTemplate>
        </ItemsControl.ItemTemplate>
@@ -1378,6 +1453,8 @@
                 Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line2}" BorderThickness="1"/>
        </Grid>
        <ControlTemplate.Triggers>
+        <!-- A list is folded away: a plain line -->
+        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Grip" Property="Visibility" Value="Collapsed"/></Trigger>
         <Trigger Property="IsMouseOver" Value="True">
          <Setter TargetName="Line" Property="Background" Value="{DynamicResource Accent}"/>
          <Setter TargetName="Grip" Property="Background" Value="{DynamicResource Accent}"/>
@@ -1394,14 +1471,10 @@
      </GridSplitter.Template>
     </GridSplitter>
 
-    <!-- Layers · the screen shown -->
-    <DockPanel x:Name="LayersPanel" Grid.Row="2" Margin="10,12,10,10">
-     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
-      <TextBlock Style="{StaticResource H2}" Text="{local:T LayersHead}"/>
-      <TextBlock x:Name="LayersDot" Foreground="{DynamicResource Dim}" VerticalAlignment="Center" Text=" · "/>
-      <TextBlock x:Name="LayersTitle" Foreground="{DynamicResource Dim}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-     </StackPanel>
-      <Grid ClipToBounds="True">
+    <!-- Layers of the screen shown: it is the one marked above, or named there when the screens are folded away -->
+    <DockPanel x:Name="LayersPanel" Grid.Row="2" Margin="10,2,10,10">
+     <ToggleButton x:Name="LayersHead" DockPanel.Dock="Top" Style="{StaticResource ListHead}" Checked="ListHeadToggled" Unchecked="ListHeadToggled" Content="{local:T LayersHead}" AutomationProperties.Name="{local:T LayersHead}" Margin="-10,0,0,6"/>
+      <Grid x:Name="LayersBody" ClipToBounds="True">
       <ItemsControl x:Name="LayerRows" VerticalAlignment="Top" PreviewMouseLeftButtonDown="LayerRowDown" PreviewMouseMove="LayerRowMove"
                     PreviewMouseLeftButtonUp="LayerRowUp" LostMouseCapture="LayerRowLost"
                     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
@@ -1423,6 +1496,49 @@
       <!-- Where the dragged layers will stand (05-069) -->
       <Border x:Name="LayerMark" Height="2" VerticalAlignment="Top" CornerRadius="1" Background="{DynamicResource Accent}" IsHitTestVisible="False" Visibility="Collapsed"/>
       </Grid>
+    </DockPanel>
+
+    <!-- The search in the place of both lists (05-122), as Figma's Find -->
+    <DockPanel x:Name="LayerSearchPanel" Grid.RowSpan="3" Margin="10,4,10,10" Visibility="Collapsed">
+     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+      <Button x:Name="LayerSearchClose" DockPanel.Dock="Right" Style="{StaticResource HeadButton}" Click="LayerSearchCloseClick" ToolTip="{local:T Close}" AutomationProperties.Name="{local:T Close}" Margin="0,0,-4,0" Content="{StaticResource IconCloseTab}"/>
+      <Button x:Name="LayerSearchOptions" DockPanel.Dock="Right" Style="{StaticResource HeadButton}" Click="LayerSearchOptionsClick" ToolTip="{local:T FindOptions}" AutomationProperties.Name="{local:T FindOptions}" Margin="4,0,0,0" Content="{StaticResource IconSettings}"/>
+      <Border Style="{StaticResource SearchBox}">
+       <DockPanel>
+        <Path Style="{StaticResource SearchIcon}"/>
+        <Grid>
+         <TextBlock x:Name="LayerSearchHint" Style="{StaticResource SearchHint}" Text="{local:T FindLayersHint}"/>
+         <TextBox x:Name="LayerSearchText" Style="{StaticResource SearchText}" AutomationProperties.Name="{local:T FindLayers}" TextChanged="LayerSearchTyped" PreviewKeyDown="LayerSearchKeyDown"/>
+        </Grid>
+       </DockPanel>
+      </Border>
+     </DockPanel>
+     <DockPanel x:Name="LayerSearchBar" DockPanel.Dock="Top" Margin="0,0,0,4">
+      <Button x:Name="LayerSearchNext" DockPanel.Dock="Right" Style="{StaticResource HeadButton}" Focusable="False" Click="LayerSearchNextClick" ToolTip="{local:T FindNext}" local:Tip.EndKeys="Enter" AutomationProperties.Name="{local:T FindNext}" Margin="0,0,-4,0" Content="{StaticResource IconChevron}"/>
+      <Button x:Name="LayerSearchPrevious" DockPanel.Dock="Right" Style="{StaticResource HeadButton}" Focusable="False" Click="LayerSearchPreviousClick" ToolTip="{local:T FindPrevious}" local:Tip.EndKeys="Shift+Enter" AutomationProperties.Name="{local:T FindPrevious}" Content="{StaticResource IconUp}"/>
+      <Button x:Name="LayerSearchScope" Style="{StaticResource Ghost}" HorizontalAlignment="Left" Padding="6,2" Margin="-6,0,0,0" Click="LayerSearchScopeClick">
+       <StackPanel Orientation="Horizontal">
+        <TextBlock x:Name="LayerSearchCount" VerticalAlignment="Center"/>
+        <Path Style="{StaticResource Icon}" Data="{StaticResource IconChevron}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="2,0,-4,0"/>
+       </StackPanel>
+      </Button>
+     </DockPanel>
+     <ListBox x:Name="LayerSearchList" Background="Transparent" BorderThickness="0" Padding="0" Focusable="False" AutomationProperties.Name="{local:T FindResults}"
+              ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
+      <ListBox.ItemContainerStyle>
+       <Style TargetType="ListBoxItem">
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}"/>
+        <Setter Property="Template">
+         <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+           <Button Style="{StaticResource FoundLine}" Click="FoundRowClick" AutomationProperties.Name="{Binding Spoken}" Tag="{Binding IsSelected, RelativeSource={RelativeSource TemplatedParent}}"/>
+          </ControlTemplate>
+         </Setter.Value>
+        </Setter>
+       </Style>
+      </ListBox.ItemContainerStyle>
+     </ListBox>
     </DockPanel>
    </Grid>
   </local:Card>
@@ -1456,7 +1572,7 @@
 
   <!-- The vertical toolbar (05-014, 05-046), as Illustrator's: the user fills it. A column beside the side panels or a card
        anywhere over the canvas; its tools are made in EditorWindow.Arrange.cs. Only Design has it. -->
-  <local:Card x:Name="ArrangeBar" Style="{StaticResource Card}" HorizontalAlignment="Left" VerticalAlignment="Top" Padding="4,0,4,4">
+  <local:Card x:Name="ArrangeBar" local:Tip.Side="Right" Style="{StaticResource Card}" HorizontalAlignment="Left" VerticalAlignment="Top" Padding="4,0,4,4">
    <StackPanel AutomationProperties.Name="{local:T ArrangeBar}">
     <Thumb x:Name="ArrangeGripThumb" Template="{StaticResource ArrangeGrip}" Height="24" Cursor="SizeAll" Focusable="False"
            ToolTip="{local:T ArrangeGrip}" AutomationProperties.Name="{local:T ArrangeBar}" AutomationProperties.AutomationId="ArrangeBarGrip"/>
@@ -1467,14 +1583,14 @@
      </Grid>
     </ScrollViewer>
     <Border x:Name="MoreLine" Height="1" Margin="1,7" Background="{DynamicResource Line}"/>
-    <Button x:Name="ArrangeMore" Style="{StaticResource MoreDots}" ToolTipService.Placement="Right" ToolTip="{local:T CustomizeTools}" AutomationProperties.Name="{local:T CustomizeTools}"/>
+    <Button x:Name="ArrangeMore" Style="{StaticResource MoreDots}" ToolTip="{local:T CustomizeTools}" AutomationProperties.Name="{local:T CustomizeTools}"/>
    </StackPanel>
   </local:Card>
 
   <!-- Bottom in the middle: the tools, as Figma's and FigJam's bar (04-006). Move and Hand apart, as FigJam's; then
        what the mode makes: Design — design controls, Logic — the link (stage 04's arrow). Hidden in Try.
        The buttons come from ToolCatalog (EditorWindow.Tools.cs). -->
-  <local:Card x:Name="ToolBar" Style="{StaticResource Card}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,12" Padding="3">
+  <local:Card x:Name="ToolBar" local:Tip.Side="Above" Style="{StaticResource Card}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,12" Padding="3">
    <StackPanel Orientation="Horizontal" AutomationProperties.Name="{local:T ToolsName}">
     <StackPanel x:Name="CommonTools" Orientation="Horizontal"/>
     <Border Style="{StaticResource Separator}"/>
@@ -1488,7 +1604,7 @@
   <!-- The status bar (05-016), as VS Code's: the project on the left, the view on the right. PopkaStudio has only a
        passing message there; the check, the saving and the pointer's place need a place that stays.
        It lies under the canvas, not over it, and goes with the workspace when the start screen opens. -->
-  <local:Card x:Name="StatusLine" Flat="True" Grid.Row="2" Height="28" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0"
+  <local:Card x:Name="StatusLine" local:Tip.Side="Above" Flat="True" Grid.Row="2" Height="28" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0"
           Visibility="{Binding Visibility, ElementName=Workspace}" AutomationProperties.Name="{local:T StatusName}">
    <Grid Margin="6,0">
     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -1514,17 +1630,16 @@
      <Button x:Name="StatusKeys" Style="{StaticResource StatusButton}" Padding="6,0" Click="StatusKeysClick" AutomationProperties.Name="{local:T ShortcutsTitle}">
       <Path Style="{StaticResource Icon}" Data="{StaticResource IconKeys}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
      </Button>
-     <ToggleButton x:Name="StatusGrid" Style="{StaticResource StatusToggle}" Click="StatusGridClick"
-                   ToolTip="{local:T DottedGrid}" AutomationProperties.Name="{local:T DottedGrid}">
+     <ToggleButton x:Name="StatusGrid" Style="{StaticResource StatusToggle}" Click="StatusGridClick" AutomationProperties.Name="{local:T DottedGrid}">
       <Path Style="{StaticResource Icon}" Data="{StaticResource IconDots}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"/>
      </ToggleButton>
      <ToggleButton x:Name="StatusOutline" Style="{StaticResource StatusToggle}" Click="StatusOutlineClick" AutomationProperties.Name="{local:T OutlineView}">
       <Path Style="{StaticResource Icon}" Data="{StaticResource IconOutlineView}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"/>
      </ToggleButton>
      <StackPanel x:Name="ZoomBar" Orientation="Horizontal" AutomationProperties.Name="{local:T ZoomBarName}">
-      <Button Style="{StaticResource StatusButton}" Click="ZoomOut" ToolTip="{local:T ZoomOut}" AutomationProperties.Name="{local:T ZoomOut}">−</Button>
-      <Button x:Name="ZoomValue" Style="{StaticResource StatusButton}" Click="FitClick" ToolTip="{local:T Fit}" Width="52" Padding="0">100%</Button>
-      <Button Style="{StaticResource StatusButton}" Click="ZoomIn" ToolTip="{local:T ZoomIn}" AutomationProperties.Name="{local:T ZoomIn}">+</Button>
+      <Button x:Name="ZoomOutButton" Style="{StaticResource StatusButton}" Click="ZoomOut" AutomationProperties.Name="{local:T ZoomOut}">−</Button>
+      <Button x:Name="ZoomValue" Style="{StaticResource StatusButton}" Click="FitClick" Width="52" Padding="0">100%</Button>
+      <Button x:Name="ZoomInButton" Style="{StaticResource StatusButton}" Click="ZoomIn" AutomationProperties.Name="{local:T ZoomIn}">+</Button>
      </StackPanel>
     </StackPanel>
    </Grid>
@@ -1655,7 +1770,7 @@
      </Border>
      <Grid Grid.Column="1" Margin="26,20,16,20">
       <Button Style="{StaticResource Flat}" Click="SettingsCloseClick" HorizontalAlignment="Right" VerticalAlignment="Top" Width="28" Height="28" Padding="0"
-              Margin="0,-6,0,0" ToolTip="{local:T Close}" AutomationProperties.Name="{local:T Close}" Panel.ZIndex="1">
+              Margin="0,-6,0,0" ToolTip="{local:T Close}" local:Tip.EndKeys="Esc" AutomationProperties.Name="{local:T Close}" Panel.ZIndex="1">
        <Path Style="{StaticResource Icon}" Data="M4.5,4.5 L11.5,11.5 M11.5,4.5 L4.5,11.5" HorizontalAlignment="Center"
              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
       </Button>
@@ -1678,6 +1793,10 @@
          </StackPanel>
         </Border>
         <StackPanel><TextBlock Text="{local:T Theme}"/><TextBlock Style="{StaticResource SettingHint}" Text="{local:T ThemeTip}"/></StackPanel>
+       </DockPanel>
+       <DockPanel Style="{StaticResource SettingRow}">
+        <ToggleButton x:Name="NotesSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" Click="SettingClick" VerticalAlignment="Center" AutomationProperties.Name="{local:T ToolNotes}"/>
+        <StackPanel><TextBlock Text="{local:T ToolNotes}"/><TextBlock Style="{StaticResource SettingHint}" Text="{local:T ToolNotesTip}"/></StackPanel>
        </DockPanel>
        <DockPanel Style="{StaticResource SettingRow}">
         <ToggleButton x:Name="ReopenSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" Click="SettingClick" VerticalAlignment="Center" AutomationProperties.Name="{local:T ReopenLast}"/>
