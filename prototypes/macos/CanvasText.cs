@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using Avalonia.VisualTree;
@@ -58,19 +57,23 @@ public sealed class CanvasText
     }
 
     // The menu of the application takes the focus for a moment; only another control ends the typing
-    private void Left(object? sender, RoutedEventArgs e)
+    private void Left(object? sender, FocusChangedEventArgs e)
     {
-        if (TopLevel.GetTopLevel(layer)?.FocusManager?.GetFocusedElement() is { } now && !ReferenceEquals(now, open?.Box)) Finish(keep: true);
+        if (open is { } typed && e.NewFocusedElement is Visual now &&
+            !ReferenceEquals(now, typed.Box) && !typed.Box.IsVisualAncestorOf(now) &&
+            TopLevel.GetTopLevel(now) == TopLevel.GetTopLevel(layer))
+            Finish(keep: true);
     }
 
     public void Finish(bool keep)
     {
         if (open is not { } typed) return;
+        bool hadFocus = typed.Box.IsKeyboardFocusWithin;
         open = null;  // first: what is written refreshes the window
         typed.Box.LostFocus -= Left;
         layer.Children.Remove(typed.Box);
         view.Change(s => s.EndText(keep ? typed.Box.Text : null));
-        view.Focus();
+        if (hadFocus && TopLevel.GetTopLevel(view) is Window { IsActive: true }) view.Focus();
     }
 
     private void Place()
@@ -91,13 +94,14 @@ public sealed class CanvasText
         box.Foreground = box.CaretBrush = new SolidColorBrush(Color.FromArgb(ink.Color.Alpha, ink.Color.Red, ink.Color.Green, ink.Color.Blue));
 
         const double spare = 8;
-        double width = drawn.Width * scale, text = ink.Width(box.Text ?? "") * scale, pad = TextPlace.Pad * scale;
+        using var line = new TextLayout(box.Text ?? "", new Typeface(box.FontFamily, FontStyle.Normal, box.FontWeight),
+            box.FontSize, box.Foreground, fontFeatures: box.FontFeatures);
+        double width = drawn.Width * scale, text = Math.Max(ink.Width(box.Text ?? "") * scale, line.WidthIncludingTrailingWhitespace), pad = TextPlace.Pad * scale;
         double wide = Math.Max(width, text + pad + spare), left = corner.X;
         if (ink.Align == "center") { wide = Math.Max(width, text + 2 * spare); left += (width - wide) / 2; }
         else if (ink.Align == "right") left += width - wide;
         box.TextAlignment = ink.Align switch { "center" => TextAlignment.Center, "right" => TextAlignment.Right, _ => TextAlignment.Left };
 
-        using var line = new TextLayout("X", new Typeface(box.FontFamily, FontStyle.Normal, box.FontWeight), box.FontSize, box.Foreground);
         double top = ink.Baseline * scale - line.Baseline;
         box.Padding = new Thickness(ink.Align == "left" ? pad : 0, 0, ink.Align == "right" ? pad : 0, 0);
         box.Width = wide;

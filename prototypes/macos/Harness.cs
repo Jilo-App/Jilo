@@ -61,10 +61,24 @@ internal static class Harness
         Check(view.View == camera with { X = camera.X - 37, Y = camera.Y + 21 }, "two fingers: the canvas goes by the points of the system");
         var cursor = new Point(333, 222);
         var under = view.View.ToWorld(cursor.X, cursor.Y);
-        view.ZoomAt(1.37, cursor);
+        using var pointer = new Pointer(1, PointerType.Mouse, true);
+        view.RaiseEvent(Pinch(cursor, .37));
         var after = view.View.ToWorld(cursor.X, cursor.Y);
-        Check(Math.Abs(under.X - after.X) < 1e-6 && Math.Abs(under.Y - after.Y) < 1e-6 && view.View.Scale > camera.Scale * 1.36, "zoom: the point under the cursor stays");
+        Check(Math.Abs(under.X - after.X) < 1e-6 && Math.Abs(under.Y - after.Y) < 1e-6 &&
+            Math.Abs(view.View.Scale - camera.Scale * 1.37) < 1e-6, "one routed pinch zooms once, keeping the point under the cursor");
         await Background("moved and zoomed");
+
+        if (view.Parent is Panel host)
+        {
+            int index = host.Children.IndexOf(view);
+            host.Children.RemoveAt(index);
+            host.Children.Insert(index, view);
+            window.UpdateLayout();
+            view.Focus();
+            camera = view.View;
+            view.RaiseEvent(Pinch(cursor, .1));
+            Check(Math.Abs(view.View.Scale - camera.Scale * 1.1) < 1e-6, "one pinch still zooms once after reconnecting the canvas");
+        }
         // One page close by: let go between two pages, a drag is dropped, as in Windows
         view.Look(Close(view));
 
@@ -81,6 +95,23 @@ internal static class Harness
         // Towards the middle of the page, so that it stays on it
         var way = new Vector(Math.Sign(view.Bounds.Width / 2 - point.X) * 46, Math.Sign(view.Bounds.Height / 2 - point.Y) * 31);
         var rect = view.Read(s => s.RectOf(key));
+        view.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Space });
+        view.RaiseEvent(new FocusChangedEventArgs(InputElement.LostFocusEvent) { OldFocusedElement = view });
+        view.Press(point, KeyModifiers.None, twice: false);
+        Check(view.Gesture, "losing focus with Space held restores the move tool");
+        view.DragTo(point + way, KeyModifiers.Meta);
+        view.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape });
+        Check(!view.Gesture && view.Read(s => s.RectOf(key)) == rect, "Escape discards an active move");
+
+        camera = view.View;
+        view.Press(point, KeyModifiers.None, twice: false);
+        view.DragTo(point + way, KeyModifiers.Meta);
+        view.RaiseEvent(Pinch(point + way / 2, .2, KeyModifiers.Meta));
+        Check(view.Gesture && Math.Abs(view.View.Scale - camera.Scale * 1.2) < 1e-6, "pinching during a move leaves the move active and zooms once");
+        view.CancelGesture();
+        view.Look(camera);
+        Check(view.Read(s => s.RectOf(key)) == rect, "cancelling a move after pinch restores its rectangle");
+
         view.Press(point, KeyModifiers.None, twice: false);
         view.Release();
         Check(view.Read(s => s.Selection) == key && view.Read(s => s.RectOf(key)) == rect, $"a click selects '{key}' and moves nothing");
@@ -98,7 +129,16 @@ internal static class Harness
         view.Press(point, KeyModifiers.None, twice: true);
         Check(window.Words.Box is { IsFocused: true }, "a double click opens the field, it has the keyboard");
         await Look("text-open");
-        if (window.Words.Box is { } box) box.Text = "Привет, Jilo";
+        if (window.Words.Box is { } box)
+        {
+            box.SelectAll();
+            box.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = "Привет, Jilo" });
+            Check(box.Text == "Привет, Jilo" && view.Read(s => s.TextOf(key)) == words, "mixed Cyrillic and Latin input stays in the field until confirmation");
+            box.Undo();
+            Check(box.Text == words, "undo inside the field restores its text");
+            box.Redo();
+            Check(box.Text == "Привет, Jilo", "redo inside the field restores the typed text");
+        }
         await Look("text-typed");
         window.Words.Finish(keep: true);
         await Look("text-kept");
@@ -134,6 +174,9 @@ internal static class Harness
         await Look("end");
         Console.WriteLine(good ? "SCENARIO PASS" : "SCENARIO FAIL");
         return good ? 0 : 1;
+
+        PointerDeltaEventArgs Pinch(Point position, double delta, KeyModifiers keys = KeyModifiers.None)
+            => new(InputElement.PointerTouchPadGestureMagnifyEvent, view, pointer, view, position, 0, new(), keys, new Vector(delta, 0));
 
         async Task<SKBitmap> Look(string name)
         {
@@ -245,7 +288,7 @@ internal static class Harness
 
     // Where long pauses between frames come from. No file: a rectangle of Avalonia's own moves in the same window, without the
     // canvas. Every pause over 30 ms is told with what was known of it.
-    public static async Task<int> Stalls(MainWindow window, string? file, int screen, double seconds)
+    public static async Task<int> Stalls(MainWindow window, string? file, int screen, double seconds, double? refreshHz = null)
     {
         await Stand(window, screen, 1440, 840);
         Watch(window);
@@ -267,33 +310,38 @@ internal static class Harness
         {
             double now = FrameLog.Now;
             ticks.Add((now, GC.GetTotalPauseDuration().TotalMilliseconds, GC.CollectionCount(0), window.IsActive));
-            if (now - start > seconds * 1000) { done.SetResult(); return; }
+            if (now - start > seconds * 1000 || ticks.Count == FrameLog.SampleLimit) { done.SetResult(); return; }
             double x = 160 * Math.Sin((now - start) * .004);
             if (moves is not null) moves.X = x; else view.Look(close with { X = close.X + x });
             window.RequestAnimationFrame(Next);
         }
         window.RequestAnimationFrame(Next);
         await done.Task;
-        var frames = view.Frames.Take();
+        var frames = view.Frames.Take(out int discarded);
         var gaps = ticks.Zip(ticks.Skip(1), (a, b) => b.At - a.At).ToArray();
-        Console.WriteLine($"{(file is null ? "Avalonia alone" : Path.GetFileName(file))}, scale {window.RenderScaling}: {ticks.Count} frames, between them {Spread.Of(gaps)} ms, over 30 ms: {gaps.Count(g => g > 30)}, over 100 ms: {gaps.Count(g => g > 100)}");
+        double period = FramePeriod(gaps, refreshHz);
+        if (discarded > 0 || ticks.Count == FrameLog.SampleLimit)
+            Console.WriteLine($"Measurement reached the sample limit; {discarded} earlier canvas frames were discarded.");
+        Console.WriteLine(FormattableString.Invariant($"{(file is null ? "Avalonia alone" : Path.GetFileName(file))}, scale {window.RenderScaling}: {ticks.Count} animation callbacks; intervals (mean/p95/p99/max) {Spread.Of(gaps)} ms; period ({PeriodSource(refreshHz)}) {period:F2} ms; over two periods: {gaps.Count(g => g > 2 * period)}; over 30 ms: {gaps.Count(g => g > 30)}; over 100 ms: {gaps.Count(g => g > 100)}"));
+        int frameIndex = 0;
         for (int i = 1; i < ticks.Count; i++)
             if (gaps[i - 1] > 30)
             {
                 var (a, b) = (ticks[i - 1], ticks[i]);
-                var drawn = frames.Where(f => f.At >= a.At && f.At < b.At).ToArray();
+                while (frameIndex < frames.Count && frames[frameIndex].At < a.At) frameIndex++;
+                var drawn = frames.Skip(frameIndex).TakeWhile(f => f.At < b.At);
                 Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  at {a.At - start:F0} ms: {b.At - a.At:F0} ms; pause of GC {b.Pause - a.Pause:F1}, collections {b.Collections - a.Collections}; canvas {string.Join(", ", drawn.Select(f => $"{f.Draw:F1} at +{f.At - a.At:F0}"))}; window active {a.Active}"));
             }
         return 0;
     }
 
-    public static async Task<int> Bench(MainWindow window, IReadOnlyList<string> files, int screen, double seconds, string? only)
+    public static async Task<int> Bench(MainWindow window, IReadOnlyList<string> files, int screen, double seconds, string? only, double? refreshHz = null)
     {
         await Stand(window, screen, 1440, 840);
         Watch(window);
         var view = window.View;
-        Console.WriteLine($"{window.View.Frames.Description}\nwindow {window.Bounds.Width:F0} x {window.Bounds.Height:F0}, scale {window.RenderScaling}, .NET {Environment.Version}; every cell: mean / p95 / worst, ms");
-        Console.WriteLine("| project | action | frames | between frames | late | canvas commands | with the GPU, waited for | step in the window | wait for the gate |\n|---|---|---:|---:|---:|---:|---:|---:|---:|");
+        Console.WriteLine($"{window.View.Frames.Description}\nwindow {window.Bounds.Width:F0} x {window.Bounds.Height:F0}, scale {window.RenderScaling}, .NET {Environment.Version}; timings in ms: mean / p95 / p99 / max; frame period source: {PeriodSource(refreshHz)}");
+        Console.WriteLine("| project | action | frames | interval | period (ms) | over two periods | over 100 ms | setup | gate wait | canvas commands | synchronous GPU flush | UI step |\n|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
         foreach (string file in files)
         {
             window.OpenProject(file);
@@ -323,8 +371,7 @@ internal static class Harness
                 view.DragTo(at + new Vector(120 * Math.Sin(i * .05) + 5, 60 * Math.Sin(i * .037) + 5), KeyModifiers.None);
                 view.InvalidateVisual();  // held by a snap the layer stands still and asks for no frame: that is not a late one
             });
-            view.Release();
-            view.Change(s => s.Undo());
+            view.CancelGesture();
 
             async Task Row(string project, string action, Camera from, Action<int> step)
             {
@@ -333,11 +380,12 @@ internal static class Harness
                 view.Frames.Synchronous = false;
                 var (free, steps) = await Run(step);
                 view.Frames.Synchronous = true;
-                var (waited, _) = await Run(step);
-                view.Frames.Synchronous = false;
+                IReadOnlyList<FrameLog.Frame> waited;
+                try { (waited, _) = await Run(step); }
+                finally { view.Frames.Synchronous = false; }
                 var gaps = free.Zip(free.Skip(1), (a, b) => b.At - a.At).ToArray();
-                double usual = gaps.Order().ElementAt(gaps.Length / 2);
-                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"| {project} | {action} | {free.Count} | {Spread.Of(gaps)} | {gaps.Count(g => g > 1.5 * usual)} | {Spread.Of([.. free.Select(f => f.Draw)])} | {Spread.Of([.. waited.Select(f => f.Whole)])} | {Spread.Of(steps)} | {Spread.Of([.. free.Select(f => f.Wait)])} |"));
+                double period = FramePeriod(gaps, refreshHz);
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"| {project} | {action} | {free.Count} | {Spread.Of(gaps)} | {period:F2} | {gaps.Count(g => g > 2 * period)} | {gaps.Count(g => g > 100)} | {Spread.Of([.. free.Select(f => f.Setup)])} | {Spread.Of([.. free.Select(f => f.Wait)])} | {Spread.Of([.. free.Select(f => f.Draw)])} | {Spread.Of([.. waited.Where(f => f.GpuWait > 0).Select(f => f.GpuWait)])} | {Spread.Of(steps)} |"));
             }
 
             // A step for every frame Avalonia gives, as the trackpad does
@@ -345,24 +393,34 @@ internal static class Harness
             {
                 var done = new TaskCompletionSource();
                 var steps = new List<double>();
+                view.Frames.Take();
                 double start = FrameLog.Now;
                 int i = 0;
                 void Next(TimeSpan _)
                 {
                     if (i == 10) view.Frames.Take();  // the first frames warm the caches up
                     double from = FrameLog.Now;
-                    if (from - start > seconds * 1000) { done.SetResult(); return; }
+                    if (from - start > seconds * 1000 || steps.Count == FrameLog.SampleLimit) { done.SetResult(); return; }
                     step(i++);
                     if (i > 10) steps.Add(FrameLog.Now - from);
                     window.RequestAnimationFrame(Next);
                 }
                 window.RequestAnimationFrame(Next);
                 await done.Task;
-                return (view.Frames.Take(), steps);
+                var frames = view.Frames.Take(out int discarded);
+                if (discarded > 0 || steps.Count == FrameLog.SampleLimit)
+                    Console.WriteLine($"Measurement reached the sample limit; {discarded} earlier canvas frames were discarded.");
+                return (frames, steps);
             }
         }
         var (different, changes) = view.Frames.Surfaces;
-        Console.WriteLine($"SKSurface: {changes} changes of the surface between frames, {different} different handles");
+        Console.WriteLine($"SKSurface: {changes} changes between frames, {(different == FrameLog.SurfaceLimit ? "at least " : "")}{different} distinct surface identities");
         return 0;
     }
+
+    private static double FramePeriod(double[] gaps, double? refreshHz)
+        => refreshHz is > 0 ? 1000 / refreshHz.Value : gaps.Length > 0 ? gaps.Order().ElementAt(gaps.Length / 2) : 0;
+
+    private static string PeriodSource(double? refreshHz)
+        => refreshHz is > 0 ? FormattableString.Invariant($"supplied display rate {refreshHz} Hz") : "observed median interval";
 }

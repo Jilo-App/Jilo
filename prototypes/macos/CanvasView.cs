@@ -29,6 +29,9 @@ public sealed class CanvasView : Control
     private Point? panFrom;
     private Point lastPress;
     private bool handHeld;
+    private IPointer? captured;
+    private MouseButton capturedButton;
+    private readonly Dictionary<StandardCursorType, Cursor> cursors = [];
 
     public FrameLog Frames { get; } = new();
     public event Action? CameraChanged;
@@ -40,6 +43,7 @@ public sealed class CanvasView : Control
     {
         Focusable = true;
         ClipToBounds = true;  // the renderer clears its field, and the surface is shared with the panel
+        AddHandler(PointerTouchPadGestureMagnifyEvent, Magnified);
     }
 
     public EditorSession Session => session;
@@ -48,10 +52,10 @@ public sealed class CanvasView : Control
 
     public void Use(EditorSession next)
     {
+        ResetHand();
+        CancelGesture();
         lock (Gate)
         {
-            tool?.Dispose();
-            tool = null;
             (hover, hoverLink) = (null, null);
             session = next;
         }
@@ -61,9 +65,9 @@ public sealed class CanvasView : Control
     // Any change of the document or the selection
     public void Change(Action<EditorSession> change)
     {
+        CancelGesture();
         lock (Gate)
         {
-            if (tool is not null) { tool.Dispose(); tool = null; }
             change(session);
         }
         InvalidateVisual();
@@ -115,27 +119,39 @@ public sealed class CanvasView : Control
     {
         e.Handled = true;
         Frames.Input("pinch");
-        ZoomAt(1 + e.Delta.X, e.GetPosition(this));
+        MagnifyAt(e.Delta.X, e.GetPosition(this), e.KeyModifiers);
+    }
+
+    internal void MagnifyAt(double delta, Point at, KeyModifiers keys)
+    {
+        ZoomAt(1 + delta, at);
+        if (tool is not null) DragTo(at, keys);
     }
 
     // ---------- The pointer ----------
 
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnAttachedToVisualTree(e);
-        AddHandler(PointerTouchPadGestureMagnifyEvent, Magnified);
-    }
-
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
+        if (captured is not null) return;
+        var point = e.GetCurrentPoint(this);
+        var button = point.Properties.PointerUpdateKind switch
+        {
+            PointerUpdateKind.LeftButtonPressed => MouseButton.Left,
+            PointerUpdateKind.MiddleButtonPressed => MouseButton.Middle,
+            _ => MouseButton.None
+        };
+        if (button == MouseButton.None) return;
         Pressed?.Invoke();  // the words being typed are kept first
         Focus();
-        var point = e.GetCurrentPoint(this);
         e.Handled = true;
-        if (point.Properties.IsMiddleButtonPressed) { StartPan(point.Position, e.Pointer); return; }
-        if (!point.Properties.IsLeftButtonPressed) return;
-        if (Press(point.Position, e.KeyModifiers, e.ClickCount == 2) && (tool is not null || panFrom is not null)) e.Pointer.Capture(this);
+        if (button == MouseButton.Middle) panFrom = point.Position;
+        else Press(point.Position, e.KeyModifiers, e.ClickCount == 2);
+        if (tool is not null || panFrom is not null)
+        {
+            (captured, capturedButton) = (e.Pointer, button);
+            e.Pointer.Capture(this);
+        }
     }
 
     // What the left button does. The harness calls the same.
@@ -150,22 +166,17 @@ public sealed class CanvasView : Control
                 keys.HasFlag(KeyModifiers.Alt), keys.HasFlag(KeyModifiers.Meta));  // Cmd is Ctrl of Windows
             tool = press.Tool;
         }
-        if (press.Pan) StartPan(at, null);
+        if (press.Pan) panFrom = at;
         if (press.FocusScreen) Fit();
         InvalidateVisual();
         if (press.Text is { } text) TextAsked?.Invoke(text, at);
         return true;
     }
 
-    private void StartPan(Point at, IPointer? held)
-    {
-        panFrom = at;
-        held?.Capture(this);
-    }
-
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
+        if (captured is not null && captured != e.Pointer) return;
         var at = e.GetPosition(this);
         if (panFrom is { } from)
         {
@@ -201,7 +212,7 @@ public sealed class CanvasView : Control
             changed = under.Layer != hover || under.Link != hoverLink || session.Selected.Count > 0;
             (hover, hoverLink, pointer) = (under.Layer, under.Link, new((float)at.X, (float)at.Y));
         }
-        Cursor = new Cursor(under.Grip switch
+        ShowCursor(under.Grip switch
         {
             _ when handHeld => StandardCursorType.Hand,
             Grip.Left or Grip.Right => StandardCursorType.SizeWestEast,
@@ -216,9 +227,14 @@ public sealed class CanvasView : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
+        if (captured != e.Pointer) return;
+        var kind = e.GetCurrentPoint(this).Properties.PointerUpdateKind;
+        if (capturedButton == MouseButton.Left && kind != PointerUpdateKind.LeftButtonReleased ||
+            capturedButton == MouseButton.Middle && kind != PointerUpdateKind.MiddleButtonReleased) return;
+        e.Handled = true;
+        ClearCapture();
         if (panFrom is null && tool is not null) { DragTo(e.GetPosition(this), e.KeyModifiers); Release(); }
         panFrom = null;
-        e.Pointer.Capture(null);
     }
 
     public void Release()
@@ -232,8 +248,27 @@ public sealed class CanvasView : Control
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
         base.OnPointerCaptureLost(e);
+        if (captured != e.Pointer) return;
+        captured = null;
         panFrom = null;
+        ResetHand();
         lock (Gate) End(commit: tool?.CommitOnLostCapture == true);
+        InvalidateVisual();
+    }
+
+    private void ClearCapture()
+    {
+        var held = captured;
+        captured = null;
+        if (held?.Captured == this) held.Capture(null);
+    }
+
+    internal void CancelGesture()
+    {
+        if (tool is null && panFrom is null && captured is null) return;
+        panFrom = null;
+        lock (Gate) End(commit: false);
+        ClearCapture();
         InvalidateVisual();
     }
 
@@ -273,8 +308,12 @@ public sealed class CanvasView : Control
         e.Handled = true;
         switch (e.Key)
         {
-            case Key.Escape: if (tool is not null) { lock (Gate) End(commit: false); InvalidateVisual(); } else Change(s => s.Select(null)); break;
-            case Key.Space: handHeld = true; Cursor = new Cursor(StandardCursorType.Hand); break;
+            case Key.Escape:
+                if (tool is not null || panFrom is not null) CancelGesture();
+                else Change(s => s.Select(null));
+                ResetHand();
+                break;
+            case Key.Space when plain: handHeld = true; ShowCursor(StandardCursorType.Hand); break;
             case Key.Left when plain: Nudge(-step, 0); break;
             case Key.Right when plain: Nudge(step, 0); break;
             case Key.Up when plain: Nudge(0, -step); break;
@@ -289,7 +328,41 @@ public sealed class CanvasView : Control
     protected override void OnKeyUp(KeyEventArgs e)
     {
         base.OnKeyUp(e);
-        if (e.Key == Key.Space) { handHeld = false; Cursor = Cursor.Default; }
+        if (e.Key == Key.Space && handHeld) { e.Handled = true; ClearHandKey(); }
+    }
+
+    public void ResetHand()
+    {
+        if (panFrom is not null) CancelGesture();
+        ClearHandKey();
+    }
+
+    private void ClearHandKey()
+    {
+        handHeld = false;
+        Cursor = Cursor.Default;
+    }
+
+    protected override void OnLostFocus(FocusChangedEventArgs e)
+    {
+        base.OnLostFocus(e);
+        ResetHand();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        CancelGesture();
+        ResetHand();
+        foreach (var cursor in cursors.Values) cursor.Dispose();
+        cursors.Clear();
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void ShowCursor(StandardCursorType kind)
+    {
+        if (kind == StandardCursorType.Arrow) { Cursor = Cursor.Default; return; }
+        if (!cursors.TryGetValue(kind, out var cursor)) cursors.Add(kind, cursor = new Cursor(kind));
+        Cursor = cursor;
     }
 
     // ---------- Drawing ----------
@@ -314,19 +387,23 @@ public sealed class CanvasView : Control
         {
             if (context.TryGetFeature(typeof(ISkiaSharpApiLeaseFeature)) is not ISkiaSharpApiLeaseFeature feature)
                 throw new InvalidOperationException("Avalonia does not draw with Skia here.");
+            long started = Stopwatch.GetTimestamp();
             using var lease = feature.Lease();
             var canvas = lease.SkCanvas;
             view.Frames.Describe(lease, canvas);
-            long start = Stopwatch.GetTimestamp();
+            long ready = Stopwatch.GetTimestamp();
+            long held;
+            long drawn;
             lock (view.Gate)
             {
-                long held = Stopwatch.GetTimestamp();
+                held = Stopwatch.GetTimestamp();
                 int kept = canvas.Save();
                 canvas.ClipRect(new SKRect(0, 0, (float)bounds.Width, (float)bounds.Height));
-                CanvasRenderer.Draw(canvas, view.session, view.camera, view.tool, view.hover, dots: true, view.hoverLink, view.pointer);
+                MacSurface.Draw(canvas, local => CanvasRenderer.Draw(local, view.session, view.camera, view.tool, view.hover, dots: true, view.hoverLink, view.pointer));
                 canvas.RestoreToCount(kept);
-                view.Frames.Drawn(start, held, lease);
+                drawn = Stopwatch.GetTimestamp();
             }
+            view.Frames.Drawn(started, ready, held, drawn, lease);
         }
     }
 

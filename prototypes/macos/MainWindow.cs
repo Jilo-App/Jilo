@@ -17,7 +17,8 @@ public sealed class MainWindow : Window
     private static readonly FilePickerFileType NewProject = new("Jilo project") { Patterns = ["*.jilo"] };
 
     private LayerClip? clip;
-    private string? path;
+    private readonly PrototypeDocument project;
+    private bool fileDialog, allowClose;
 
     public CanvasView View { get; } = new();
     public CanvasText Words { get; }
@@ -27,6 +28,7 @@ public sealed class MainWindow : Window
     public MainWindow()
     {
         (Width, Height, MinWidth, MinHeight) = (1200, 780, 560, 360);
+        project = new(View.Read(s => s.Document));
         Title = "Jilo";
         var above = new Avalonia.Controls.Canvas { ClipToBounds = true };
         var canvas = new Panel { Children = { View, above } };
@@ -40,7 +42,22 @@ public sealed class MainWindow : Window
         View.Failed += message => Title = message;
         NativeMenu.SetMenu(this, Menu());
         Opened += (_, _) => View.Focus();
-        Closing += (_, _) => Words.Finish(keep: true);
+        Deactivated += (_, _) => View.ResetHand();
+        Closing += (_, e) =>
+        {
+            if (allowClose || App.Harness is not null) return;
+            if (fileDialog) { e.Cancel = true; return; }
+            Words.Finish(keep: true);
+            if (!NeedsCopy()) return;
+            e.Cancel = true;
+            _ = Ask(async () =>
+            {
+                await Task.Yield();  // finish canceling the first close before presenting a modal window
+                if (!await MayLeave()) return;
+                allowClose = true;
+                Close();
+            });
+        };
     }
 
     // ---------- The menu of the system ----------
@@ -51,7 +68,7 @@ public sealed class MainWindow : Window
         {
             Item("Open…", Key.O, KeyModifiers.Meta, () => _ = Ask(OpenAsked)),
             new NativeMenuItemSeparator(),
-            Item("Save a Copy…", Key.S, KeyModifiers.Meta, () => _ = Ask(SaveAsked)),  // the prototype never writes over the project it opened
+            Item("Save a Copy…", Key.S, KeyModifiers.Meta, () => _ = Ask(async () => { await SaveAsked(); })),  // the prototype never writes over the project it opened
             new NativeMenuItemSeparator(),
             Item("Close", Key.W, KeyModifiers.Meta, Close)
         } },
@@ -79,6 +96,7 @@ public sealed class MainWindow : Window
     // The menu takes its keys before the field does, so the field gets its own commands from here
     private void Edit(Action<TextBox>? field, Action<EditorSession> project)
     {
+        if (fileDialog) return;
         if (Words.Box is { } box) { field?.Invoke(box); return; }
         try { View.Change(project); }
         catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException) { Title = ex.Message; }
@@ -87,7 +105,7 @@ public sealed class MainWindow : Window
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (!e.Handled && Words.Box is null && e.Key is Key.Back or Key.Delete && e.KeyModifiers == KeyModifiers.None && Words.Box is null)
+        if (!e.Handled && Words.Box is null && e.Key is Key.Back or Key.Delete && e.KeyModifiers == KeyModifiers.None)
         {
             Edit(null, s => { if (s.CanEdit && s.Selected.Count > 0) s.DeleteSelection(); });
             e.Handled = true;
@@ -98,44 +116,85 @@ public sealed class MainWindow : Window
 
     private async Task Ask(Func<Task> act)
     {
+        if (fileDialog) return;
+        fileDialog = true;
         try { await act(); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException or System.Text.Json.JsonException) { Title = ex.Message; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException or System.Text.Json.JsonException)
+        {
+            Title = ex.Message;
+        }
+        finally { fileDialog = false; }
     }
+
+    private bool NeedsCopy() => project.IsModified(View.Read(s => s.Document));
+
+    // Closing the dialog itself always cancels. Saving a copy never changes the source path.
+    private async Task<bool> MayLeave()
+    {
+        var dialog = new Window
+        {
+            Title = "Unsaved changes", CanResize = false, ShowInTaskbar = false,
+            SizeToContent = SizeToContent.WidthAndHeight, WindowStartupLocation = WindowStartupLocation.CenterOwner
+        };
+        Button Choice(string label, LeaveDecision result)
+        {
+            var button = new Button { Content = label, IsCancel = result == LeaveDecision.Cancel };
+            button.Click += (_, _) => dialog.Close(result);
+            return button;
+        }
+        dialog.Content = new StackPanel
+        {
+            Margin = new Thickness(24), Spacing = 20,
+            Children =
+            {
+                new TextBlock { Text = "Save your changes as a new copy before leaving?" },
+                new StackPanel
+                {
+                    Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 12,
+                    Children = { Choice("Discard", LeaveDecision.Discard), Choice("Cancel", LeaveDecision.Cancel), Choice("Save a Copy…", LeaveDecision.Copy) }
+                }
+            }
+        };
+        var decision = await dialog.ShowDialog<LeaveDecision>(this);
+        return await LeaveGuard.MayLeave(decision, SaveAsked);
+    }
+
+    internal Task OpenInitial(string file) => Ask(() =>
+    {
+        OpenProject(file);
+        return Task.CompletedTask;
+    });
 
     private async Task OpenAsked()
     {
         Words.Finish(keep: true);
         var chosen = await StorageProvider.OpenFilePickerAsync(new() { Title = "Open a project", FileTypeFilter = [Projects] });
-        if (chosen is [var file] && file.TryGetLocalPath() is { } local) OpenProject(local);
+        if (chosen is not [var file] || file.TryGetLocalPath() is not { } local) return;
+        if (!NeedsCopy() || await MayLeave()) OpenProject(local);
     }
 
-    private async Task SaveAsked()
+    private async Task<bool> SaveAsked()
     {
         Words.Finish(keep: true);
-        string name = path is null ? "Untitled" : ProjectFile.Title(path) + " copy";
-        var chosen = await StorageProvider.SaveFilePickerAsync(new() { Title = "Save a copy", SuggestedFileName = name, DefaultExtension = "jilo", FileTypeChoices = [NewProject] });
-        if (chosen?.TryGetLocalPath() is { } local) SaveCopy(local);
+        string name = project.Path is { } path ? ProjectFile.Title(path) + " copy" : "Untitled";
+        var chosen = await StorageProvider.SaveFilePickerAsync(new() { Title = "Save a new copy", SuggestedFileName = name, DefaultExtension = "jilo", FileTypeChoices = [NewProject] });
+        if (chosen?.TryGetLocalPath() is not { } local) return false;
+        SaveCopy(local);
+        return true;
     }
 
-    // Read without a lock, a draft or anything else beside the file
     public void OpenProject(string file)
     {
-        var document = ProjectFile.Peek(file);
-        path = Path.GetFullPath(file);
-        View.Use(new EditorSession(document));
-        Title = $"{Path.GetFileName(path)} — Jilo";
+        View.Use(project.Open(file));
+        Title = $"{Path.GetFileName(project.Path)} — Jilo";
         View.Focus();
     }
 
     public void SaveCopy(string target)
     {
         target = Path.GetFullPath(target);
-        if (target == path) throw new InvalidOperationException("The prototype does not write over the project it opened. Choose another name.");
-        var document = View.Read(s => s.Document);
-        // The system's window has asked about the file that is there
-        if (File.Exists(target)) { using var there = ProjectFile.Open(target); there.Save(document); }
-        else ProjectFile.Create(target, document).Dispose();
+        project.SaveCopy(target, View.Read(s => s.Document));
         LastSaved = target;
-        Title = $"{Path.GetFileName(path)} — saved a copy: {Path.GetFileName(target)}";
+        Title = $"{Path.GetFileName(project.Path) ?? "Untitled"} — saved a copy: {Path.GetFileName(target)}";
     }
 }

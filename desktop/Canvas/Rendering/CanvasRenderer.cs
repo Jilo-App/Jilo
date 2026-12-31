@@ -287,7 +287,7 @@ public static class CanvasRenderer
 
     // The field with its dots is fixed to the window, so it is drawn once per surface size and scale and then only
     // copied: thousands of antialiased points took 6 ms of a frame at 1440p; a tiling picture shader took 19 ms.
-    [ThreadStatic] private static (SKRectI Clip, SKMatrix Matrix, SKColor Color, SKImage Image)? field;
+    [ThreadStatic] private static (SKSizeI Size, SKMatrix Matrix, SKColor Color, SKImage Image)? field;
 
     private static void DrawField(SKCanvas canvas, bool dots)
     {
@@ -296,21 +296,20 @@ public static class CanvasRenderer
             canvas.Clear(Palette.Field);
             return;
         }
-        // The surface may be shared with panels: the picture stands where the canvas does, not in the surface's corner
-        var clip = canvas.DeviceClipBounds;
+        var size = canvas.DeviceClipBounds.Size;
         var matrix = canvas.TotalMatrix;
-        if (field is not { } cached || cached.Clip != clip || cached.Matrix != matrix || cached.Color != Palette.Field)
+        if (field is not { } cached || cached.Size != size || cached.Matrix != matrix || cached.Color != Palette.Field)
         {
             field?.Image.Dispose();
-            using var surface = SKSurface.Create(new SKImageInfo(clip.Width, clip.Height, SKImageInfo.PlatformColorType, SKAlphaType.Premul));
-            surface.Canvas.SetMatrix(matrix.PostConcat(SKMatrix.CreateTranslation(-clip.Left, -clip.Top)));
+            using var surface = SKSurface.Create(new SKImageInfo(size.Width, size.Height, SKImageInfo.PlatformColorType, SKAlphaType.Premul));
+            surface.Canvas.SetMatrix(matrix);
             surface.Canvas.Clear(Palette.Field);
             DrawDots(surface.Canvas);
-            field = cached = (clip, matrix, Palette.Field, surface.Snapshot());
+            field = cached = (size, matrix, Palette.Field, surface.Snapshot());
         }
         canvas.Save();
         canvas.ResetMatrix();
-        canvas.DrawImage(cached.Image, clip.Left, clip.Top, new SKSamplingOptions(SKFilterMode.Nearest));
+        canvas.DrawImage(cached.Image, 0, 0, new SKSamplingOptions(SKFilterMode.Nearest));
         canvas.Restore();
     }
 

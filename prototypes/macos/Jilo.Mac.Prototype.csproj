@@ -11,6 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../desktop/Canvas/Editor.Canvas.csproj" />
+    <Content Include="../../desktop/Samples/Boardroom.json" Link="Samples/Boardroom.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- The same large project as in desktop/Bench, so that the measurements can stand side by side -->
     <Compile Include="../../desktop/CoreTests/LargeProject.cs" Link="LargeProject.cs" />
     <Content Include="../../desktop/CoreTests/Versions/home-no-envelope.json" Link="Versions/home-no-envelope.json" CopyToOutputDirectory="PreserveNewest" />

@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, macos-avalonia, prototype/macos-avalonia, 'macos/**']
   pull_request:
   workflow_dispatch:
   # take-studio.yml tests a merge before it reaches main
@@ -20,6 +20,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # take-studio.yml already verifies its candidate against the green Studio SHA.
+  boundaries:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ inputs.ref }}
+      - name: Test the macOS scope policy
+        run: python3 -B .github/scripts/test_mac_scope.py
+      - name: Check the merge result against the base
+        if: inputs.ref == ''
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [[ -n "$PR_BASE" ]]; then
+            base="$PR_BASE"
+          elif [[ "$BRANCH" == main ]]; then
+            base="${BEFORE:-HEAD^}"
+          else
+            base=$(git merge-base origin/main HEAD)
+          fi
+          python3 -B .github/scripts/mac_scope.py "$base" "$BRANCH"
+
   # The core and the canvas know no window, so their checks must build and run without Windows.
   core:
     runs-on: ubuntu-latest
@@ -34,6 +62,45 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Test the core without WPF
         run: dotnet run --project desktop/CoreTests -c Release
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: Test the core on macOS
+        run: dotnet run --project desktop/CoreTests -c Release
+      - name: Build the macOS prototype
+        run: dotnet build prototypes/macos -c Release
+      - name: Test the field without a window
+        run: dotnet run --project prototypes/macos -c Release --no-build -- --field
+      - name: Test timing counters without a display
+        run: dotnet run --project prototypes/macos -c Release --no-build -- --timing
+      - name: Test document commands without a window
+        run: dotnet run --project prototypes/macos -c Release --no-build -- --documents
+      - name: Report skipped window checks
+        if: always()
+        run: |
+          cat > macos-skipped-checks.txt <<'EOF'
+          SKIP Windows-only drawing checks in desktop/CoreTests (the Draws guard).
+          SKIP Window scenarios, frame and stall measurements, and manual menu, dialog, and shortcut checks.
+          This job runs non-window checks. Run the window checks in a graphical macOS session with the required display scales.
+          EOF
+          cat macos-skipped-checks.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the macOS skip report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-skipped-checks
+          path: macos-skipped-checks.txt
+          if-no-files-found: error
+          retention-days: 7
 
   # An edition is a folder editions/<Edition> with its edition.json
   editions:

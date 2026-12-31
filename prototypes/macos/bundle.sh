@@ -1,9 +1,15 @@
 #!/bin/zsh
-# Makes out/Jilo Prototype.app for this Mac: a program with its own menu in the system's bar. Not signed for others.
-cd "${0:A:h}" && . ../../.tools/env.sh || exit 1
-app="out/Jilo Prototype.app/Contents"
-dotnet publish -c Release -r osx-arm64 --self-contained -v q --nologo -o "$app/MacOS" || exit 1
-cat > "$app/Info.plist" <<'P'
+# Makes out/Jilo Prototype.app for this Mac with an ad hoc signature.
+cd "${0:A:h}" && . ./sdk.sh || exit 1
+case "$(uname -m)" in
+    arm64) runtime=osx-arm64 ;;
+    x86_64) runtime=osx-x64 ;;
+    *) print -u2 "Unsupported macOS architecture."; exit 1 ;;
+esac
+
+app="out/Jilo Prototype.app"
+dotnet publish -c Release -m:1 -p:UseSharedCompilation=false -r "$runtime" --self-contained -v q --nologo -o "$app/Contents/MacOS" || exit 1
+cat > "$app/Contents/Info.plist" <<'P' || exit 1
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -17,4 +23,5 @@ cat > "$app/Info.plist" <<'P'
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 P
-codesign --force --deep -s - "out/Jilo Prototype.app" 2>&1 | tail -1
+codesign --force --deep --sign - "$app" || exit 1
+codesign --verify --deep --strict "$app"

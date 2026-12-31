@@ -25,7 +25,11 @@ public sealed class App : Application
         {
             var window = new MainWindow();
             desktop.MainWindow = window;
-            if (Project is { } file) window.OpenProject(file);
+            if (Project is { } file)
+            {
+                if (Harness is null) _ = window.OpenInitial(file);
+                else window.OpenProject(file);
+            }
             if (Harness is { } run) window.Opened += async (_, _) =>
             {
                 int code = 1;

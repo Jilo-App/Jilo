@@ -7,54 +7,73 @@ using SkiaSharp;
 
 namespace Jilo.MacPrototype;
 
-public readonly record struct Spread(int Count, double Mean, double P95, double Worst)
+public readonly record struct Spread(int Count, double Mean, double P95, double P99, double Worst)
 {
     public static Spread Of(IReadOnlyCollection<double> values)
     {
         if (values.Count == 0) return default;
         var sorted = values.Order().ToArray();
-        return new(sorted.Length, sorted.Average(), sorted[(int)Math.Ceiling(sorted.Length * .95) - 1], sorted[^1]);
+        return new(sorted.Length, sorted.Average(), sorted[(int)Math.Ceiling(sorted.Length * .95) - 1],
+            sorted[(int)Math.Ceiling(sorted.Length * .99) - 1], sorted[^1]);
     }
-    public override string ToString() => FormattableString.Invariant($"{Mean:F2} / {P95:F2} / {Worst:F2}");
+    public override string ToString() => Count == 0 ? "—" : FormattableString.Invariant($"{Mean:F2} / {P95:F2} / {P99:F2} / {Worst:F2}");
 }
 
 // When frames were drawn, how long the canvas took and what asked for them. Written by the drawing thread and the window's.
 public sealed class FrameLog
 {
-    // Wait: for the gate. Draw: CanvasRenderer.Draw, the commands for Skia. Whole: with Synchronous, also their work on the GPU
-    public readonly record struct Frame(double At, double Wait, double Draw, double Whole);
+    // At: when canvas rendering starts. Setup: lease and diagnostics. Wait: for the gate.
+    // Draw: recording the canvas commands. GpuWait: a synchronous flush, when explicitly enabled.
+    public readonly record struct Frame(double At, double Setup, double Wait, double Draw, double GpuWait);
 
+    internal const int SampleLimit = 32768;
+    internal const int SurfaceLimit = 1024;
     private readonly object own = new();
-    private readonly List<Frame> frames = [];
-    private readonly List<(double At, string Kind)> inputs = [];
+    private readonly Queue<Frame> frames = [];
+    private readonly Queue<(double At, string Kind)> inputs = [];
     private readonly HashSet<int> surfaces = [];
     private string described = "";
     private int surfaceChanges;
-    private int lastSurface;
+    private int? lastSurface;
+    private int discardedFrames, discardedInputs;
+    private volatile bool synchronous;
 
-    public bool Synchronous { get; set; }
+    public bool Synchronous { get => synchronous; set => synchronous = value; }
     public string Description { get { lock (own) return described; } }
     public (int Different, int Changes) Surfaces { get { lock (own) return (surfaces.Count, surfaceChanges); } }
     public static double Now => Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency;
 
-    public void Input(string kind) { lock (own) inputs.Add((Now, kind)); }
+    public void Input(string kind)
+    {
+        lock (own) Add(inputs, (Now, kind), ref discardedInputs);
+    }
+
+    private static void Add<T>(Queue<T> queue, T sample, ref int discarded)
+    {
+        if (queue.Count == SampleLimit) { queue.Dequeue(); discarded++; }
+        queue.Enqueue(sample);
+    }
 
     internal void Describe(ISkiaSharpApiLease lease, SKCanvas canvas)
     {
-        var context = lease.GrContext;
-        string graphics = context is null ? "CPU, no GRContext" : $"GRContext backend {context.Backend}";
-        string device = "";
-        if (described.Length == 0 && context is not null)
-            using (var platform = lease.TryLeasePlatformGraphicsApi())
-                device = platform?.Context is IMetalDevice metal ? $"; {metal.GetType().Name}, MTLDevice \"{ObjC.Name(Handle(metal))}\"" : $"; {platform?.Context.GetType().Name}";
-        var clip = canvas.DeviceClipBounds;
+        string? description = null;
+        if (Description.Length == 0)
+        {
+            var context = lease.GrContext;
+            string graphics = context is null ? "CPU, no GRContext" : $"GRContext backend {context.Backend}";
+            string device = "";
+            if (context is not null)
+                using (var platform = lease.TryLeasePlatformGraphicsApi())
+                    device = platform?.Context is IMetalDevice metal ? $"; {metal.GetType().Name}, MTLDevice \"{ObjC.Name(Handle(metal))}\"" : $"; {platform?.Context.GetType().Name}";
+            description = $"{graphics}{device}; Skia {SkiaSharpVersion.Native}; matrix scale {canvas.TotalMatrix.ScaleX}, clip {canvas.DeviceClipBounds}";
+        }
         lock (own)
         {
-            if (described.Length == 0) described = $"{graphics}{device}; Skia {SkiaSharpVersion.Native}; matrix scale {canvas.TotalMatrix.ScaleX}, clip {clip}";
+            if (description is not null && described.Length == 0) described = description;
             // The managed object: a handle of a freed surface may come back
             int handle = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(lease.SkSurface);
-            surfaces.Add(handle);
-            if (handle != lastSurface) surfaceChanges++;
+            if (surfaces.Count < SurfaceLimit) surfaces.Add(handle);
+            if (lastSurface is { } previous && handle != previous) surfaceChanges++;
             lastSurface = handle;
         }
     }
@@ -62,17 +81,32 @@ public sealed class FrameLog
     // Avalonia keeps the handle to itself; a check may look
     private static nint Handle(IMetalDevice metal) => metal.GetType().GetProperty("Device")?.GetValue(metal) is nint handle ? handle : 0;
 
-    internal void Drawn(long start, long held, ISkiaSharpApiLease lease)
+    internal void Drawn(long start, long ready, long held, long drawn, ISkiaSharpApiLease lease)
     {
-        double draw = Stopwatch.GetElapsedTime(held).TotalMilliseconds;
-        if (Synchronous && lease.GrContext is { } context) context.Flush(submit: true, synchronous: true);
-        double whole = Stopwatch.GetElapsedTime(held).TotalMilliseconds;
-        lock (own) frames.Add(new(start * 1000.0 / Stopwatch.Frequency, Stopwatch.GetElapsedTime(start, held).TotalMilliseconds, draw, whole));
+        double gpuWait = 0;
+        if (Synchronous && lease.GrContext is { } context)
+        {
+            long flush = Stopwatch.GetTimestamp();
+            context.Flush(submit: true, synchronous: true);
+            gpuWait = Stopwatch.GetElapsedTime(flush).TotalMilliseconds;
+        }
+        var frame = new Frame(start * 1000.0 / Stopwatch.Frequency, Stopwatch.GetElapsedTime(start, ready).TotalMilliseconds,
+            Stopwatch.GetElapsedTime(ready, held).TotalMilliseconds, Stopwatch.GetElapsedTime(held, drawn).TotalMilliseconds, gpuWait);
+        lock (own) Add(frames, frame, ref discardedFrames);
     }
 
-    public IReadOnlyList<Frame> Take()
+    public IReadOnlyList<Frame> Take() => Take(out _);
+
+    public IReadOnlyList<Frame> Take(out int discarded)
     {
-        lock (own) { var taken = frames.ToArray(); frames.Clear(); return taken; }
+        lock (own)
+        {
+            var taken = frames.ToArray();
+            frames.Clear();
+            discarded = discardedFrames;
+            discardedFrames = 0;
+            return taken;
+        }
     }
 
     public static Spread Intervals(IReadOnlyList<Frame> of) => Spread.Of([.. of.Zip(of.Skip(1), (a, b) => b.At - a.At)]);
@@ -80,28 +114,44 @@ public sealed class FrameLog
     // Every gesture of the hand: inputs of one kind with no pause over 150 ms, and the frames drawn meanwhile
     public string Gestures()
     {
-        var text = new StringBuilder("kind | ms | inputs | frames | interval mean/p95/worst, ms | late (over 1.5 of the median) | between inputs mean/p95/worst, ms | from an input to the next frame mean/p95/worst, ms | draw mean/p95/worst, ms\n");
+        Frame[] rendered;
+        (double At, string Kind)[] received;
+        int lostFrames, lostInputs;
         lock (own)
         {
-            for (int i = 0; i < inputs.Count;)
+            rendered = frames.ToArray();
+            received = inputs.ToArray();
+            (lostFrames, lostInputs) = (discardedFrames, discardedInputs);
+        }
+        var text = new StringBuilder($"discarded earlier samples: {lostFrames} frames, {lostInputs} inputs\n");
+        text.AppendLine("timings in ms: mean/p95/p99/max");
+        text.AppendLine("kind | ms | inputs | frames | interval | over 2× median | over 100 ms | between inputs | input to next frame start | draw");
+        int frameIndex = 0;
+        for (int i = 0; i < received.Length;)
+        {
+            int j = i;
+            while (j + 1 < received.Length && received[j + 1].Kind == received[i].Kind && received[j + 1].At - received[j].At < 150) j++;
+            double from = received[i].At, to = received[j].At;
+            if (j - i >= 10)
             {
-                int j = i;
-                while (j + 1 < inputs.Count && inputs[j + 1].Kind == inputs[i].Kind && inputs[j + 1].At - inputs[j].At < 150) j++;
-                double from = inputs[i].At, to = inputs[j].At;
-                if (j - i >= 10)
+                while (frameIndex < rendered.Length && rendered[frameIndex].At < from) frameIndex++;
+                int last = frameIndex;
+                while (last < rendered.Length && rendered[last].At <= to + 20) last++;
+                var drawn = rendered[frameIndex..last];
+                var gaps = drawn.Zip(drawn.Skip(1), (a, b) => b.At - a.At).ToArray();
+                double median = gaps.Length > 0 ? gaps.Order().ElementAt(gaps.Length / 2) : 0;
+                var asked = received[i..(j + 1)].Select(input => input.At).ToArray();
+                var pauses = asked.Zip(asked.Skip(1), (a, b) => b - a).ToArray();
+                var waits = new List<double>();
+                foreach (double at in asked)
                 {
-                    var drawn = frames.Where(f => f.At >= from && f.At <= to + 20).ToArray();
-                    var gaps = drawn.Zip(drawn.Skip(1), (a, b) => b.At - a.At).ToArray();
-                    double median = gaps.Length > 0 ? gaps.Order().ElementAt(gaps.Length / 2) : 0;
-                    var asked = inputs[i..(j + 1)].Select(input => input.At).ToArray();
-                    var pauses = asked.Zip(asked.Skip(1), (a, b) => b - a).ToArray();
-                    // A pause of the hand asks for no frame. What is lost shows here: an input that waits long for its frame
-                    var waits = asked.Select(a => frames.FirstOrDefault(f => f.At >= a).At - a).Where(wait => wait >= 0).ToArray();
-                    text.AppendLine(string.Create(CultureInfo.InvariantCulture,
-                        $"{inputs[i].Kind} | {to - from:F0} | {j - i + 1} | {drawn.Length} | {Spread.Of(gaps)} | {gaps.Count(g => g > 1.5 * median)} | {Spread.Of(pauses)} | {Spread.Of(waits)} | {Spread.Of([.. drawn.Select(f => f.Draw)])}"));
+                    while (frameIndex < rendered.Length && rendered[frameIndex].At < at) frameIndex++;
+                    if (frameIndex < rendered.Length) waits.Add(rendered[frameIndex].At - at);
                 }
-                i = j + 1;
+                text.AppendLine(string.Create(CultureInfo.InvariantCulture,
+                    $"{received[i].Kind} | {to - from:F0} | {j - i + 1} | {drawn.Length} | {Spread.Of(gaps)} | {gaps.Count(g => g > 2 * median)} | {gaps.Count(g => g > 100)} | {Spread.Of(pauses)} | {Spread.Of(waits)} | {Spread.Of([.. drawn.Select(f => f.Draw)])}"));
             }
+            i = j + 1;
         }
         return text.ToString();
     }

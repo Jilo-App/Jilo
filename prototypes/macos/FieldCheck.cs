@@ -43,7 +43,7 @@ internal static class FieldCheck
             canvas.ClipRect(clip);
             canvas.Translate(left, top);
             canvas.Scale(scale);
-            CanvasRenderer.Draw(canvas, EditorSession.Empty(), new Camera(1, 0, 0), hover: null, dots: true);
+            MacSurface.Draw(canvas, local => CanvasRenderer.Draw(local, EditorSession.Empty(), new Camera(1, 0, 0), hover: null, dots: true));
             canvas.Restore();
         }
     }
