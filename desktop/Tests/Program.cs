@@ -41,13 +41,16 @@ internal static partial class Program
             CheckAlignKeys();
             CheckSpacingCommands();
             CheckSizeCommands();
+            CheckTurnCommands();
             CheckOrderCommands();
             CheckLayerStateCommands();
             CheckArrangePanel();
         },
         ["--toolbar"] = (_, _) => { CheckToolbar(); CheckUsualTools(); CheckPanelSections(); },
         ["--sides"] = (_, _) => { CheckSidePanels(); CheckSideTabs(); CheckSideWindows(); },
+        ["--workspaces"] = (_, _) => CheckWorkspaces(),
         ["--lists"] = (_, dir) => CheckListHeads(dir),
+        ["--scroll"] = (_, dir) => CheckScroll(dir),
         ["--status"] = (_, dir) => { CheckStatusLine(dir); CheckRowHover(dir); CheckLayerRows(dir); },
         ["--top"] = (_, dir) => { CheckTopBar(dir); CheckAbout(); },
         ["--tabs"] = (_, dir) => { CheckTabs(dir); CheckNewCanvas(dir); },

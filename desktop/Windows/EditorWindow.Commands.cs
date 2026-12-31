@@ -34,6 +34,7 @@ public partial class EditorWindow
             axis => CommitGeometry(() => session.RemoveSelectionGaps(axis)));
         var size = SizeCommands.Create(() => Open() && session.CanMatch, axis => CommitGeometry(() => session.MatchSelection(axis)));
         var tidy = TidyCommands.Create(shape => Open() && session.CanTidy(shape), shape => CommitGeometry(() => session.TidySelection(shape)));
+        var turn = TurnCommands.Create(way => Open() && session.CanTurn(way), way => session.TurnSelection(way));
         var order = OrderCommands.Create(up => Edit() && session.CanReorder(up), up => session.ReorderSelection(up), front => session.StackSelection(front));
 
         bool Always() => true;
@@ -109,7 +110,7 @@ public partial class EditorWindow
                 new CommandMenu("AddMenu", [.. ToolCatalog.All.Where(tool => tool.Mode == EditorMode.Design).Select(tool =>
                     new Command("Add" + tool.Title, () => TakeTool(tool.Name), () => Open() && CanTake(tool)) { Name = () => Loc.T("Kind." + tool.Name) })]),
                 null,
-                alignment.Selection, alignment.Screen, spacing, size, tidy, order,
+                alignment.Selection, alignment.Screen, spacing, size, tidy, turn, order,
                 null,
                 .. LayerStateCommands.Create(() => session, Open),
                 null,
@@ -139,13 +140,15 @@ public partial class EditorWindow
                 Panel("ArrangeBar", () => !LayoutOf(ArrangeBar).Hidden, show => SetArrange(LayoutOf(ArrangeBar) with { Hidden = !show })),
                 Panel("InspectorBar", () => SideSeen(RightPanel), show => SeeSide(RightPanel, show)),
                 null,
-                new Command("DetachLayers", () => ToggleSide(LeftPanel), Live) { On = () => Floating(LeftPanel) },
-                new Command("DetachArrange", () => DetachArrange(!ArrangeFree), Edit) { On = () => ArrangeFree },
-                new Command("DetachInspector", () => ToggleSide(RightPanel), Live) { On = () => Floating(RightPanel) },
-                new Command("LayersWindow", () => ToggleOwn(LeftPanel), Live) { On = () => Own(LeftPanel) },
-                new Command("InspectorWindow", () => ToggleOwn(RightPanel), Live) { On = () => Own(RightPanel) },
-                new Command("SideTabs", ToggleSideTabs, Live) { On = () => Tabbed },
-                null,
+                // The mouse does these by the panels' own heads, and their right click lists them. Here they were six lines for
+                // two panels (05-125); without a mouse they are found by the command search.
+                new Command("DetachLayers", () => ToggleSide(LeftPanel), Live) { On = () => Floating(LeftPanel), InMenu = false },
+                new Command("DetachArrange", () => DetachArrange(!ArrangeFree), Edit) { On = () => ArrangeFree, InMenu = false },
+                new Command("DetachInspector", () => ToggleSide(RightPanel), Live) { On = () => Floating(RightPanel), InMenu = false },
+                new Command("LayersWindow", () => ToggleOwn(LeftPanel), Live) { On = () => Own(LeftPanel), InMenu = false },
+                new Command("InspectorWindow", () => ToggleOwn(RightPanel), Live) { On = () => Own(RightPanel), InMenu = false },
+                new Command("SideTabs", ToggleSideTabs, Live) { On = () => Tabbed, InMenu = false },
+                WorkspaceMenu(Live),
                 new Command("CanvasOnly", () => ShowCanvasOnly(!canvasOnly), Live, new Shortcut(Key.OemPipe, ctrl)) { WhileTyping = true, On = () => canvasOnly },
                 new Command("CustomizeBar", () => Customize(!ArrangingBar), Live) { On = () => ArrangingBar },
                 new Command("CustomizeTools", () => CustomizeTools(!ArrangingTools), Edit) { On = () => ArrangingTools },
@@ -159,7 +162,7 @@ public partial class EditorWindow
                 new Command("ReportProblem", () => Browse(Links.Issues), Always)),
             // The version is asked for in every report: seen as soon as the menu opens, not inside Help (05-072)
             new Command("About", () => ShowAbout(true), Always)]);
-        commands = mainMenu.All().Select(item => item.Command).Where(command => !command.Id.StartsWith("Recent:", StringComparison.Ordinal))
+        commands = mainMenu.All().Select(item => item.Command).Where(command => !command.Id.StartsWith("Recent:", StringComparison.Ordinal) && !command.Id.StartsWith(OwnWorkspacePrefix, StringComparison.Ordinal))
             .ToDictionary(command => command.Id);
     }
 
