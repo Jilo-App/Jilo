@@ -2,7 +2,7 @@
 
 [Jilo](README.md) · [Install](README.md#install) · [GitHub Releases](https://github.com/Jilo-App/jilo/releases)
 
-## 0.1.2-dev · Rotate, search and workspaces · Unreleased
+## 0.1.2-dev · Rotate, search and workspaces · 2026-12-31
 
 Turn a volume row into a fader with two clicks. Find a layer by name, and keep a panel layout for each way you work.
 
