@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
@@ -17,6 +18,10 @@ public sealed class App : Application
         Name = "Jilo Prototype";
         Styles.Add(new FluentTheme());
         RequestedThemeVariant = ThemeVariant.Dark;
+        // Set before the platform builds its menu, or it adds "About Avalonia"; Hide and Quit still come from Avalonia
+        var about = new NativeMenuItem("About Jilo Prototype");
+        about.Click += (_, _) => ((ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow as MainWindow)?.ShowAbout();
+        NativeMenu.SetMenu(this, new() { about });
     }
 
     public override void OnFrameworkInitializationCompleted()

@@ -19,6 +19,7 @@ public sealed class MainWindow : Window
     private LayerClip? clip;
     private readonly PrototypeDocument project;
     private bool fileDialog, allowClose;
+    private Window? about;
 
     public CanvasView View { get; } = new();
     public CanvasText Words { get; }
@@ -138,7 +139,7 @@ public sealed class MainWindow : Window
         };
         Button Choice(string label, LeaveDecision result)
         {
-            var button = new Button { Content = label, IsCancel = result == LeaveDecision.Cancel };
+            var button = new Button { Content = label, IsCancel = result == LeaveDecision.Cancel, IsDefault = result == LeaveDecision.Copy };
             button.Click += (_, _) => dialog.Close(result);
             return button;
         }
@@ -168,7 +169,7 @@ public sealed class MainWindow : Window
     private async Task OpenAsked()
     {
         Words.Finish(keep: true);
-        var chosen = await StorageProvider.OpenFilePickerAsync(new() { Title = "Open a project", FileTypeFilter = [Projects] });
+        var chosen = await StorageProvider.OpenFilePickerAsync(new() { Title = "Open a project", FileTypeFilter = [Projects], SuggestedStartLocation = await Beside() });
         if (chosen is not [var file] || file.TryGetLocalPath() is not { } local) return;
         if (!NeedsCopy() || await MayLeave()) OpenProject(local);
     }
@@ -177,10 +178,36 @@ public sealed class MainWindow : Window
     {
         Words.Finish(keep: true);
         string name = project.Path is { } path ? ProjectFile.Title(path) + " copy" : "Untitled";
-        var chosen = await StorageProvider.SaveFilePickerAsync(new() { Title = "Save a new copy", SuggestedFileName = name, DefaultExtension = "jilo", FileTypeChoices = [NewProject] });
+        var chosen = await StorageProvider.SaveFilePickerAsync(new() { Title = "Save a new copy", SuggestedFileName = name, DefaultExtension = "jilo", FileTypeChoices = [NewProject], SuggestedStartLocation = await Beside() });
         if (chosen?.TryGetLocalPath() is not { } local) return false;
         SaveCopy(local);
         return true;
+    }
+
+    // Panels start in the folder of the open project; without one the system chooses
+    private async Task<IStorageFolder?> Beside() =>
+        project.Path is { } path ? await StorageProvider.TryGetFolderFromPathAsync(Path.GetDirectoryName(path)!) : null;
+
+    // Not modal, so that it never holds back closing or quitting
+    internal void ShowAbout()
+    {
+        if (about is { } shown) { shown.Activate(); return; }
+        about = new Window
+        {
+            Title = "About Jilo Prototype", CanResize = false, ShowInTaskbar = false,
+            SizeToContent = SizeToContent.WidthAndHeight, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content = new StackPanel
+            {
+                Margin = new Thickness(24), Spacing = 8,
+                Children =
+                {
+                    new TextBlock { Text = "Jilo Prototype", FontSize = 16, FontWeight = FontWeight.SemiBold },
+                    new TextBlock { Text = "Jilo's canvas on macOS, for testing. Not a release." }
+                }
+            }
+        };
+        about.Closed += (_, _) => about = null;
+        about.Show(this);
     }
 
     public void OpenProject(string file)
