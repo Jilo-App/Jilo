@@ -76,8 +76,11 @@ internal static class Harness
             window.UpdateLayout();
             view.Focus();
             camera = view.View;
+            under = camera.ToWorld(cursor.X, cursor.Y);
             view.RaiseEvent(Pinch(cursor, .1));
-            Check(Math.Abs(view.View.Scale - camera.Scale * 1.1) < 1e-6, "one pinch still zooms once after reconnecting the canvas");
+            after = view.View.ToWorld(cursor.X, cursor.Y);
+            Check(Math.Abs(under.X - after.X) < 1e-6 && Math.Abs(under.Y - after.Y) < 1e-6 &&
+                Math.Abs(view.View.Scale - camera.Scale * 1.1) < 1e-6, "one pinch still zooms once at the cursor after reconnecting the canvas");
         }
         // One page close by: let go between two pages, a drag is dropped, as in Windows
         view.Look(Close(view));
@@ -175,8 +178,9 @@ internal static class Harness
         Console.WriteLine(good ? "SCENARIO PASS" : "SCENARIO FAIL");
         return good ? 0 : 1;
 
+        // position is of the canvas; Avalonia counts the position of an event from the window
         PointerDeltaEventArgs Pinch(Point position, double delta, KeyModifiers keys = KeyModifiers.None)
-            => new(InputElement.PointerTouchPadGestureMagnifyEvent, view, pointer, view, position, 0, new(), keys, new Vector(delta, 0));
+            => new(InputElement.PointerTouchPadGestureMagnifyEvent, view, pointer, window, view.TranslatePoint(position, window)!.Value, 0, new(), keys, new Vector(delta, 0));
 
         async Task<SKBitmap> Look(string name)
         {
