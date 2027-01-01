@@ -66,10 +66,12 @@ internal static partial class Program
         CheckSpeed(dir);
         CheckAgent(dir);
         CheckOperations();
+        CheckScreens();
         CheckLayerTools(doc, dir);
         CheckAlignment(doc, dir);
         CheckTurns(doc);
         CheckSpacing(doc, dir);
+        CheckKeyObject(doc);
         CheckFractions(doc);
         CheckSmartSelection();
         CheckWindowPlace();

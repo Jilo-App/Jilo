@@ -18,6 +18,7 @@ public static class EditorCommands
 {
     private const string LayerField = "The layer's key, as editor_overview lists it.";
     private const string LayersField = "The layers' keys, all on one screen.";
+    private const string KeyField = "Optional: the key of one of these layers. It stays where it is and the others are arranged by it.";
     private const string EvenField = "The keys of all layers of the row, column or grid; tidyLayers makes one.";
     private static readonly string Kinds = string.Join(", ", ControlCatalog.All.SkipLast(1).Select(kind => kind.Key)) + " or " + ControlCatalog.All[^1].Key;
     private const string Value = "The new value as text: words, a whole number or a colour #RRGGBB or #AARRGGBB.";
@@ -34,6 +35,12 @@ public static class EditorCommands
             Schema(("name", "string", "The page name, unique among screens."))),
         new("addPopup", "Adds a popup with the next free key. Result: key.", CommandEffect.Edit,
             Schema(("name", "string", "The popup name, unique among screens."))),
+        new("duplicateScreen", "Copies a page or popup right after it: new keys and numbers, the links of its buttons are copied, links to the original stay with it. Result: key.", CommandEffect.Edit,
+            Schema(("screen", "string", "A page or popup key."))),
+        new("reorderScreen", "Puts a page elsewhere among the pages, or a popup among the popups. An exported file lists them in this order.", CommandEffect.Edit,
+            Schema(("screen", "string", "A page or popup key."), ("index", "integer", "Its place among those of its kind, 0 is the first."))),
+        new("deleteScreen", "Deletes a page or popup with its layers, their links and every link that leads to it. The last page stays; if the start page goes, the first page left is the start page. Result: links, how many went.", CommandEffect.Delete,
+            Schema(("screen", "string", "A page or popup key."))),
         new("setStartPage", "Makes a page the start page, the one the project opens on.", CommandEffect.Edit,
             Schema(("page", "string", "A page key (not a popup)."))),
         new("setPreset", "Gives a project with a canvas of its own size (preset null) a canvas preset; rects stay as they are.", CommandEffect.Edit,
@@ -89,7 +96,7 @@ public static class EditorCommands
         new("copyLayersToScreens", "Copies layers of one screen to the same place on other screens, in front, with new IDs and the same links; a button that hides the popup it lies on hides the copy's popup. Result: keys, screen by screen, back to front.", CommandEffect.Edit,
             Schema(("layers", "array", LayersField), ("screens", "array", "The keys of the target pages or popups."))),
         new("alignLayers", "Lines up layers of one screen by their common frame, or a single layer by its screen; sizes, IDs and links stay.", CommandEffect.Edit,
-            Schema(("layers", "array", LayersField), ("align", "string", "left, horizontalCenter, right, top, verticalCenter or bottom."))),
+            Schema(("layers", "array", LayersField), ("align", "string", "left, horizontalCenter, right, top, verticalCenter or bottom."), ("keyObject", "string?", KeyField))),
         new("alignLayersToScreen", "Moves the layers as one group to an edge or the centre of their screen; their places to each other, sizes, IDs and links stay.", CommandEffect.Edit,
             Schema(("layers", "array", LayersField), ("align", "string", "left, horizontalCenter, right, top, verticalCenter or bottom."))),
         new("matchLayers", "Gives layers of one screen the width, the height or both of one of them; their top left corners stay.", CommandEffect.Edit,
@@ -105,13 +112,13 @@ public static class EditorCommands
         new("setProperties", "Changes one field of several layers of one screen to the same value: every layer takes it or none does. IDs cannot be changed.", CommandEffect.Edit,
             Schema(("layers", "array", LayersField), ("field", "string", "A path every one of the layers has, as in setProperty."), ("value", "string", Value))),
         new("distributeLayers", "Gives three or more layers of one screen equal gaps along one axis; their common frame, sizes, order, IDs and links stay.", CommandEffect.Edit,
-            Schema(("layers", "array", LayersField), ("axis", "string", "horizontal or vertical."))),
+            Schema(("layers", "array", LayersField), ("axis", "string", "horizontal or vertical."), ("keyObject", "string?", KeyField))),
         new("spaceLayers", "Sets the gap between neighbouring layers of one screen along one axis; the first layer stays, the others follow it.", CommandEffect.Edit,
-            Schema(("layers", "array", LayersField), ("axis", "string", "horizontal or vertical."), ("gap", "number", "Pixels between neighbours, 0 up to the canvas size."))),
+            Schema(("layers", "array", LayersField), ("axis", "string", "horizontal or vertical."), ("gap", "number", "Pixels between neighbours, 0 up to the canvas size."), ("keyObject", "string?", KeyField))),
         new("stepGaps", "Makes every gap between neighbouring layers of one screen larger or smaller by the same number of pixels; the first layer stays, layers that touch come no closer.", CommandEffect.Edit,
-            Schema(("layers", "array", LayersField), ("axis", "string", "horizontal or vertical."), ("by", "number", "Pixels: more than 0 larger, less than 0 smaller."))),
+            Schema(("layers", "array", LayersField), ("axis", "string", "horizontal or vertical."), ("by", "number", "Pixels: more than 0 larger, less than 0 smaller."), ("keyObject", "string?", KeyField))),
         new("spaceEvenly", "Sets one gap on one axis for layers that stand in an even row, column or grid; the first layer stays. Unlike spaceLayers it keeps a grid a grid.", CommandEffect.Edit,
-            Schema(("layers", "array", EvenField), ("axis", "string", "horizontal or vertical."), ("gap", "number", "Pixels, 0 up to the canvas size."))),
+            Schema(("layers", "array", EvenField), ("axis", "string", "horizontal or vertical."), ("gap", "number", "Pixels, 0 up to the canvas size."), ("keyObject", "string?", KeyField))),
         new("moveInLayout", "Reorders layers that stand in an even row, column or grid: some of them go before or after another one, the rest make room, the gaps stay.", CommandEffect.Edit,
             Schema(("layers", "array", EvenField), ("moved", "array", "Keys of those to move."), ("target", "string", "The layer they go next to."), ("after", "boolean", "true: behind the target, false: before it."))),
         new("swapInLayout", "Swaps two layers of an even row, column or grid; the gaps stay.", CommandEffect.Edit,
@@ -189,6 +196,16 @@ public static class EditorCommands
             case "addPopup":
                 var popup = document.AddPopup(Text(op, "name"));
                 return (popup.Document, Done(popup.Key));
+            case "duplicateScreen":
+                var twin = document.DuplicateScreen(Text(op, "screen"));
+                return (twin.Document, Done(twin.Key));
+            case "reorderScreen":
+                return (document.ReorderScreen(Text(op, "screen"), Number(op, "index")), Done());
+            case "deleteScreen":
+                var deleted = document.DeleteScreen(Text(op, "screen"));
+                var went = Done();
+                went["links"] = deleted.Links;
+                return (deleted.Document, went);
             case "setStartPage":
                 return (document.WithStartPage(Text(op, "page")), Done());
             case var special when special == ProjectSetup.Current.Special?.Operation:
@@ -247,7 +264,7 @@ public static class EditorCommands
                 placed["keys"] = new JsonArray([.. spread.Keys.Select(key => (JsonNode?)key)]);
                 return (spread.Document, placed);
             case "alignLayers":
-                return (document.AlignLayers(Texts(op, "layers"), Align(op)), Done());
+                return (document.AlignLayers(Texts(op, "layers"), Align(op), keyObject: KeyOf(op)), Done());
             case "alignLayersToScreen":
                 return (document.AlignLayers(Texts(op, "layers"), Align(op), toScreen: true), Done());
             case "matchLayers":
@@ -275,13 +292,13 @@ public static class EditorCommands
             case "setProperties":
                 return (document.WithProperties(Texts(op, "layers"), Field(op), Text(op, "value")), Done());
             case "distributeLayers":
-                return (document.SpaceLayers(Texts(op, "layers"), Axis(op)), Done());
+                return (document.SpaceLayers(Texts(op, "layers"), Axis(op), keyObject: KeyOf(op)), Done());
             case "spaceLayers":
-                return (document.SpaceLayers(Texts(op, "layers"), Axis(op), Length(op, "gap")), Done());
+                return (document.SpaceLayers(Texts(op, "layers"), Axis(op), Length(op, "gap"), KeyOf(op)), Done());
             case "stepGaps":
-                return (document.StepGaps(Texts(op, "layers"), Axis(op), Length(op, "by")), Done());
+                return (document.StepGaps(Texts(op, "layers"), Axis(op), Length(op, "by"), KeyOf(op)), Done());
             case "spaceEvenly":
-                return (document.SpaceEvenly(Texts(op, "layers"), Axis(op), Length(op, "gap")), Done());
+                return (document.SpaceEvenly(Texts(op, "layers"), Axis(op), Length(op, "gap"), KeyOf(op)), Done());
             case "moveInLayout":
                 return (document.MoveInLayout(Texts(op, "layers"), Texts(op, "moved"), Text(op, "target"), Flag(op, "after")), Done());
             case "swapInLayout":
@@ -432,6 +449,8 @@ public static class EditorCommands
             changes.Add(Change("screenAdded", key, $"Screen '{screen["page"]!["name"]}' added."));
         foreach (var (key, _) in oldScreens.Where(s => !newScreens.ContainsKey(s.Key)))
             changes.Add(Change("screenRemoved", key, $"Screen '{key}' removed."));
+        if (!newScreens.Keys.Where(oldScreens.ContainsKey).SequenceEqual(oldScreens.Keys.Where(newScreens.ContainsKey)))
+            changes.Add(Change("screensReordered", "", $"The screens are now in this order: {string.Join(", ", newScreens.Keys)}."));
         foreach (var (key, (screen, layer)) in newLayers)
         {
             if (!oldLayers.TryGetValue(key, out var old))
@@ -574,6 +593,8 @@ public static class EditorCommands
     private static string Field(JsonObject op) => Text(op, "field") is var field && (!Integrations.IsOwn(field) || Integrations.MaySet(field, agent: true)) ? field
         : throw new InvalidOperationException(Integrations.GivenByProgram);
 
+    private static string? KeyOf(JsonObject op) => op.ContainsKey("keyObject") ? Text(op, "keyObject") : null;
+
     private static string Text(JsonObject op, string field) =>
         op[field] is JsonValue v && v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>()
             : throw new InvalidOperationException($"\"{field}\" must be a string.");
@@ -597,12 +618,13 @@ public static class EditorCommands
         op[field]?.GetValueKind() is JsonValueKind.True or JsonValueKind.False ? op[field]!.GetValue<bool>()
             : throw new InvalidOperationException($"\"{field}\" must be true or false.");
 
+    // A type with "?": the field may be left out
     private static JsonObject Schema(params (string Name, string Type, string Description)[] fields)
     {
         var properties = new JsonObject();
         foreach (var (name, type, description) in fields)
         {
-            var property = new JsonObject { ["type"] = type, ["description"] = description };
+            var property = new JsonObject { ["type"] = type.TrimEnd('?'), ["description"] = description };
             if (type == "array")
             {
                 property["items"] = new JsonObject { ["type"] = "string" };
@@ -613,7 +635,7 @@ public static class EditorCommands
         return new JsonObject
         {
             ["type"] = "object", ["properties"] = properties,
-            ["required"] = new JsonArray(fields.Select(f => (JsonNode?)f.Name).ToArray()),
+            ["required"] = new JsonArray(fields.Where(f => !f.Type.EndsWith('?')).Select(f => (JsonNode?)f.Name).ToArray()),
             ["additionalProperties"] = false
         };
     }

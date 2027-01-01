@@ -16,7 +16,7 @@ public partial class EditorWindow
 {
     private StatusModel status = null!;
     private Point? pointer;  // the mouse over the canvas
-    private readonly DispatcherTimer messageTimer = new() { Interval = TimeSpan.FromSeconds(1.6) };
+    private readonly DispatcherTimer messageTimer = new();
 
     private string PanelModel => Edition.PresetOf(session.Document) is { } preset ? Edition.PresetName(preset) : session.Document.Preset is null ? Loc.T("CustomSize") : Measure(session.Size);
 
@@ -40,9 +40,12 @@ public partial class EditorWindow
         StatusProblems.Visibility = StatusScreen.Visibility = StatusPointer.Visibility = session.Trying ? Visibility.Collapsed : Visibility.Visible;
         StatusScreen.Text = state.Selected == 0 ? state.ScreenName : Loc.Format("SelectedCount", state.ScreenName, state.Selected);
         StatusScreen.ToolTip = state.ScreenName;
+        bool refreshing = updating;
+        updating = true;  // shown here, not turned by the user
         StatusGrid.IsChecked = settings.DottedGrid;
         var lines = commands["OutlineView"];
         (StatusOutline.IsEnabled, StatusOutline.IsChecked) = (lines.Can, outlines && lines.Can);
+        updating = refreshing;
         Tip.Set(StatusOutline, lines);
         Tip.Set(StatusKeys, Loc.T("ShortcutsTitle"), commands["KeysCommand"].Keys);
         ShowSaved();
@@ -72,8 +75,9 @@ public partial class EditorWindow
     }
 
     // A message for a moment, as Figma's "Copied to clipboard". Public for the tests: they leave the clipboard alone.
-    public void Say(string text)
+    public void Say(string text, double seconds = 1.6)
     {
+        messageTimer.Interval = TimeSpan.FromSeconds(seconds);
         Status.Text = text.Split('\n')[0];
         messageTimer.Tick -= MessageOver;
         messageTimer.Tick += MessageOver;
@@ -89,9 +93,9 @@ public partial class EditorWindow
 
     private void StatusSaveClick(object sender, RoutedEventArgs e) => SaveInteractive();
 
-    private void StatusGridClick(object sender, RoutedEventArgs e) => ShowGrid(StatusGrid.IsChecked == true);
+    private void StatusGridToggled(object sender, RoutedEventArgs e) { if (!updating) ShowGrid(StatusGrid.IsChecked == true); }
 
-    private void StatusOutlineClick(object sender, RoutedEventArgs e) => ShowOutlines(StatusOutline.IsChecked == true);
+    private void StatusOutlineToggled(object sender, RoutedEventArgs e) { if (!updating) ShowOutlines(StatusOutline.IsChecked == true); }
 
     private void ProblemsClick(object sender, RoutedEventArgs e) => ProblemMenu().IsOpen = true;
 

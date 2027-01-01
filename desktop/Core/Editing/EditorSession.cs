@@ -129,18 +129,45 @@ public sealed partial class EditorSession
     public IReadOnlyList<string> Selected
     {
         get => selected;
-        private set
-        {
-            var shownFor = selectedSet;
-            selected = value;
-            selectedSet = value.ToHashSet(StringComparer.Ordinal);
-            if (lastCopy is { } last && !selectedSet.SetEquals(last.Copies)) lastCopy = null;
-            selectedLink = chosenScreen = null;
-            marked = [];
-            if (!selectedSet.SetEquals(shownFor)) ShownState = DocumentRules.Roles[0];
-        }
+        private set => Take(value, value);
     }
+
+    // order: the same layers as they came in, before the main one was put last
+    private void Take(IReadOnlyList<string> value, IReadOnlyCollection<string> order)
+    {
+        var shownFor = selectedSet;
+        selected = value;
+        selectedSet = value.ToHashSet(StringComparer.Ordinal);
+        if (lastCopy is { } last && !selectedSet.SetEquals(last.Copies)) lastCopy = null;
+        selectedLink = chosenScreen = null;
+        marked = [];
+        if (selectedSet.SetEquals(shownFor)) return;
+        ShownState = DocumentRules.Roles[0];
+        chosen = [.. chosen.Where(selectedSet.Contains), .. order.Where(key => !shownFor.Contains(key)).Distinct(StringComparer.Ordinal)];
+        if (keyObject is not null && (value.Count < 2 || !selectedSet.Contains(keyObject))) keyObject = null;
+    }
+
     public string? Selection => Selected.Count == 0 ? null : Selected[^1];
+
+    // The same layers in the order they came in. Selected is no help there: the layer held leads it (05-136).
+    private IReadOnlyList<string> chosen = [];
+    private string? keyObject;
+    // The one of several selected layers that stays while the others are arranged by it (05-136), as Illustrator's key
+    // object. It is the selection's, not the document's: no file has it, and Undo does not bring it back.
+    public string? KeyObject => CanEdit ? keyObject : null;
+    // Whose size the others take
+    public string? SizeSample => KeyObject ?? (chosen.Count == 0 ? null : chosen[0]);
+
+    public bool CanBeKeyObject(string? key) => CanEdit && key is not null && Selected.Count > 1 && IsSelected(key);
+
+    // The same one again: none
+    public void ToggleKeyObject(string key)
+    {
+        if (!CanBeKeyObject(key)) return;
+        keyObject = keyObject == key ? null : key;
+        Notify();
+    }
+
     public string ActiveScreen { get; private set; }
     public bool Trying => run is not null;
     // An empty canvas (05-054): a new project whose touch panel is not chosen yet, as a new Figma file before its first
@@ -252,6 +279,10 @@ public sealed partial class EditorSession
     // What the mouse takes: in Design it passes over a locked layer to the one behind it. Logic takes it, for its links.
     public string? PickAt(ScreenView screen, double x, double y) => HitTest(screen, x, y, locked: Mode == EditorMode.Logic);
 
+    // All that lies at a point, the front one first. A locked layer too: the canvas menu is where it can be taken (05-134).
+    public static IReadOnlyList<LayerView> LayersAt(ScreenView screen, double x, double y) =>
+        [.. screen.Layers.Reverse().Where(layer => !layer.Hidden && layer.Contains(x, y))];
+
     public void Select(string? key)
     {
         if (key is not null) ActiveScreen = (OwnerOf(key) ?? throw new InvalidOperationException($"Unknown layer '{key}'.")).Key;
@@ -277,8 +308,19 @@ public sealed partial class EditorSession
                 throw new InvalidOperationException($"Layer '{stray}' is not on '{owner.Name}'.");
             ActiveScreen = owner.Key;
         }
-        Selected = next;
+        Take(next, keys);
         Notify();
+    }
+
+    // Layers taken at once, by a frame, a group or Select all, have no first one: the top left of them counts as it (05-136)
+    public void SelectTogether(IReadOnlyCollection<string> keys, string? main = null)
+    {
+        var added = keys.Where(key => !IsSelected(key)).ToHashSet(StringComparer.Ordinal);
+        if (added.Count < 2) { SelectMany(keys, main); return; }
+        var layers = (OwnerOf(added.First()) ?? throw new InvalidOperationException($"Unknown layer '{added.First()}'.")).Layers.Where(layer => added.Contains(layer.Key)).ToList();
+        // A layer of another screen stays among them for SelectMany to refuse
+        var known = LayerGeometry.Lines([.. layers.Select(layer => layer.Rect)]).SelectMany(line => line).Select(i => layers[i].Key).ToList();
+        SelectMany([.. keys.Where(IsSelected), .. known, .. added.Except(known)], main ?? keys.Last());
     }
 
     // Shift+click: adds the layer or takes it out. A layer of another screen starts a new selection there.
@@ -293,7 +335,7 @@ public sealed partial class EditorSession
     public void SelectAll(string? kind = null)
     {
         var keys = Screen(ActiveScreen).Layers.Where(layer => layer.Free && (kind is null || layer.Kind == kind)).Select(layer => layer.Key).ToList();
-        if (keys.Count > 0) SelectMany(keys, Selection is { } main && keys.Contains(main) ? main : keys[^1]);
+        if (keys.Count > 0) SelectTogether(keys, Selection is { } main && keys.Contains(main) ? main : keys[^1]);
     }
 
     // The layers of the screen that look as a selected one does, those among them (05-068), as Illustrator's Select Similar.
@@ -327,7 +369,7 @@ public sealed partial class EditorSession
     public void SelectSimilar()
     {
         var keys = Similar;
-        if (keys.Count > Selected.Count) SelectMany(keys, Selection);
+        if (keys.Count > Selected.Count) SelectTogether(keys, Selection);
     }
 
     // The selected layers back to front, and the frame around them all
@@ -491,6 +533,47 @@ public sealed partial class EditorSession
         Commit(history.Apply(_ => added.Document));
     }
 
+    // ---------- A page or popup deleted, copied, put elsewhere in the list (05-134) ----------
+
+    public bool CanDeleteScreen(string key) => CanCopyScreen(key) && (Screen(key).Kind == ScreenKind.Popup || Screens.Count(screen => screen.Kind == ScreenKind.Page) > 1);
+    public bool CanCopyScreen(string key) => CanEdit && !Blank && Screen(key).Kind != ScreenKind.Special;
+
+    // How many links went with it. When it is the screen shown, the next one of its kind is shown, or the one before.
+    public int DeleteScreen(string key)
+    {
+        RequireEdit();
+        var deleted = Document.DeleteScreen(key);
+        if (ActiveScreen == key)
+        {
+            var kin = Screens.Where(screen => screen.Kind == Screen(key).Kind).Select(screen => screen.Key).ToList();
+            int at = kin.IndexOf(key);
+            Selected = [];
+            // The last popup leaves the start page
+            ActiveScreen = kin.Count == 1 ? deleted.Document.Behavior!.StartPage : kin[at + 1 < kin.Count ? at + 1 : at - 1];
+        }
+        Commit(history.Apply(_ => deleted.Document));
+        return deleted.Links;
+    }
+
+    public string DuplicateScreen(string key)
+    {
+        RequireEdit();
+        var added = (Document.Behavior is null ? Document.WithLinks([]) : Document).DuplicateScreen(key);
+        Selected = [];
+        ActiveScreen = added.Key;
+        Commit(history.Apply(_ => added.Document));
+        return added.Key;
+    }
+
+    // index: among the pages or among the popups
+    public void ReorderScreen(string key, int index)
+    {
+        RequireEdit();
+        if (Document.Behavior is null) return;
+        var ordered = Document.ReorderScreen(key, index);
+        if (!ReferenceEquals(ordered, Document)) Commit(history.Apply(_ => ordered));
+    }
+
     private (Document Document, string Key) WithNewScreen(bool popup)
     {
         var document = Document.Behavior is null ? Document.WithLinks([]) : Document;
@@ -572,12 +655,12 @@ public sealed partial class EditorSession
 
     public bool CanTake(LayerLook? look) => look is not null && CanEdit && SelectedLayers.Any(layer => look.Fits(layer.Kind, layer.Data["font"] is not null));
 
-    // The width, the height or both of the layer chosen first, for all selected (05-037)
+    // The width, the height or both of the key object or else the layer chosen first, for all selected (05-037, 05-136)
     public void MatchSelection(LayerAxis? axis)
     {
         RequireEdit();
         if (!CanMatch) return;
-        var matched = Document.MatchLayers(Selected, Selected[0], axis);
+        var matched = Document.MatchLayers(Selected, SizeSample!, axis);
         if (!ReferenceEquals(matched, Document)) Commit(history.Apply(_ => matched));
     }
 
@@ -654,7 +737,7 @@ public sealed partial class EditorSession
     {
         RequireEdit();
         if (!CanAlign) return;
-        var aligned = Document.AlignLayers(Selected, align, toScreen);
+        var aligned = Document.AlignLayers(Selected, align, toScreen, KeyObject);
         if (!ReferenceEquals(aligned, Document)) Commit(history.Apply(_ => aligned));
     }
 
@@ -686,7 +769,7 @@ public sealed partial class EditorSession
             if (gap is { } wanted) SpaceSmart(axis, wanted);  // without a number: its gaps are equal already
             return;
         }
-        var spaced = Document.SpaceLayers(Selected, axis, gap);
+        var spaced = Document.SpaceLayers(Selected, axis, gap, KeyObject);
         if (!ReferenceEquals(spaced, Document)) Commit(history.Apply(_ => spaced));
     }
 
@@ -699,9 +782,9 @@ public sealed partial class EditorSession
         RequireEdit();
         if (!CanStepGaps(axis, by)) return;
         int most = axis == LayerAxis.Horizontal ? Document.Size.Width : Document.Size.Height;
-        var stepped = EvenGrid is { } grid ? Document.SpaceEvenly(Selected, axis, Math.Clamp(grid.GapAfter(0, axis)!.Value + by, 0, most))
-            : Document.StepGaps(Selected, axis, by);
-        if (!ReferenceEquals(stepped, Document)) Commit(history.Apply(_ => stepped, string.Join('\n', SelectedLayers.Select(layer => layer.Key)) + "gaps" + axis));
+        var stepped = EvenGrid is { } grid ? Document.SpaceEvenly(Selected, axis, Math.Clamp(grid.GapAfter(0, axis)!.Value + by, 0, most), KeyObject)
+            : Document.StepGaps(Selected, axis, by, KeyObject);
+        if (!ReferenceEquals(stepped, Document)) Commit(history.Apply(_ => stepped, string.Join('\n', SelectedLayers.Select(layer => layer.Key)) + "gaps" + axis + KeyObject));
     }
 
     // Closes the gaps there are. Layers that overlap stay as they are: a gap of 0 typed in the field would push them apart.
@@ -714,7 +797,7 @@ public sealed partial class EditorSession
             SpaceSmart(axis, 0);
             return;
         }
-        var closed = Document.StepGaps(Selected, axis, axis == LayerAxis.Horizontal ? -Document.Size.Width : -Document.Size.Height);
+        var closed = Document.StepGaps(Selected, axis, axis == LayerAxis.Horizontal ? -Document.Size.Width : -Document.Size.Height, KeyObject);
         Commit(history.Apply(_ => closed));
     }
 

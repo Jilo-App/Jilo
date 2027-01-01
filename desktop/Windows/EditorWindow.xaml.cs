@@ -33,6 +33,13 @@ public sealed class SideRow(PanelRow row, System.Windows.Media.Geometry icon) : 
 
     public string? Key => Row.Key;
     public string Name => Row.Name;
+    // The name is being typed over in the row itself (05-134)
+    public bool Naming
+    {
+        get => naming;
+        internal set { naming = value; PropertyChanged?.Invoke(this, new(nameof(Naming))); }
+    }
+    private bool naming;
     public bool Selected => Row.Selected;
     public Thickness Indent => new(8 + Row.Level * 20, 0, 4, 0);
     public Visibility TwistVisibility => Row.Open is null ? Visibility.Collapsed : Visibility.Visible;
@@ -78,6 +85,7 @@ public partial class EditorWindow : Window
         InitializeComponent();
         AboutName.Text = Edition.Name;
         SetupWords();
+        SetupTouchpad();
         SetupTools();
         SetupCommands();
         SetupKeys();
@@ -215,6 +223,7 @@ public partial class EditorWindow : Window
             ? Loc.Format("PanelButtonTipSpecial", PanelModel, session.Size.Width, session.Size.Height, special) : Loc.Format("PanelButtonTip", PanelModel, session.Size.Width, session.Size.Height);
         ShowRows(ScreenRows, screenList.Rows(), ScreenIcon);
         ShowLayerRows();
+        SeePickedRow();
         ShowListHeads();
         ShowFoundLayers();
 
@@ -314,6 +323,7 @@ public partial class EditorWindow : Window
         ThemeLight.IsChecked = Theme.IsLight;
         GridSwitch.IsChecked = settings.DottedGrid;
         HoverSwitch.IsChecked = settings.HoverOutline;
+        KeyClickSwitch.IsChecked = settings.KeyByClick;
         NotesSwitch.IsChecked = settings.ToolNotes;
         ReopenSwitch.IsChecked = settings.ReopenLast;
         updating = false;
@@ -384,10 +394,13 @@ public partial class EditorWindow : Window
         Theme.Apply(settings.Theme);
     }
 
-    private void SettingClick(object sender, RoutedEventArgs e)
+    // Not by Click: a screen reader turns a switch without one (05-137)
+    private void SettingToggled(object sender, RoutedEventArgs e)
     {
+        if (updating) return;
         settings.DottedGrid = GridSwitch.IsChecked == true;
         settings.HoverOutline = HoverSwitch.IsChecked == true;
+        settings.KeyByClick = KeyClickSwitch.IsChecked == true;
         settings.ToolNotes = NotesSwitch.IsChecked == true;
         settings.ReopenLast = ReopenSwitch.IsChecked == true;
         settings.Save();
@@ -578,7 +591,7 @@ public partial class EditorWindow : Window
     public void Press(Point at, ModifierKeys modifiers, bool twice = false)
     {
         words.Finish();  // the click that leaves the words does its own work too
-        var press = CanvasInput.Press(session, camera, ActiveTool, at.X, at.Y, twice, modifiers.HasFlag(ModifierKeys.Shift), modifiers.HasFlag(ModifierKeys.Alt), modifiers.HasFlag(ModifierKeys.Control), Outlines);
+        var press = CanvasInput.Press(session, camera, ActiveTool, at.X, at.Y, twice, modifiers.HasFlag(ModifierKeys.Shift), modifiers.HasFlag(ModifierKeys.Alt), modifiers.HasFlag(ModifierKeys.Control), Outlines, settings.KeyByClick);
         if (press.Canvas) { PressCanvas(at); return; }
         BeginTool(press.Tool);
         if (press.Tool is not null) heldFrom = at;
@@ -640,6 +653,7 @@ public partial class EditorWindow : Window
         }
         if (session.Trying && session.Pressed is not null) session.TryRelease();
         Surface.ReleaseMouseCapture();
+        if (e.ChangedButton == MouseButton.Right && CanvasMenu(e.GetPosition(Surface)) is { } menu) menu.IsOpen = true;
     }
 
     private void SurfaceLeave(object sender, MouseEventArgs e)
