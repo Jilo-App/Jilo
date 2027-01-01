@@ -22,8 +22,8 @@
 <br />
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/editor-dark.png">
-  <img src="docs/screenshots/editor-light.png" alt="Hall audio screen of the Restaurant example in Design: sound sources, volume and zones on the canvas, screens and layers on the left, position and states of the selected Mute button on the right" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/editor-dark.gif">
+  <img src="docs/screenshots/editor-light.gif" alt="The Restaurant example in Jilo: a button selected in Design, the map of all screens in Logic, then Try opens the Audio page and moves the volume slider" width="100%">
 </picture>
 
 </div>
@@ -43,46 +43,74 @@ The house at the top left opens the Home page. Each project is a card with its s
 
 <div align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/projects-dark.png">
-  <img src="docs/screenshots/projects-light.png" alt="The Home page with recent projects as cards, a starred project on the left and buttons for new Landscape, Portrait, Full HD and Tablet projects" width="80%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/projects-dark.gif">
+  <img src="docs/screenshots/projects-light.gif" alt="The Home page with recent projects as cards: typing in the search leaves the Lobby project, clearing it brings all of them back" width="80%">
 </picture>
 </div>
 
 Every project has its own tab, with its own undo history and view. Start from Landscape, Portrait, Full HD or Tablet, or draw a canvas of any size.
 
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/canvas-dark.gif">
+  <img src="docs/screenshots/canvas-light.gif" alt="The plus opens a new tab with an empty field, and a canvas is drawn on it with the mouse" width="80%">
+</picture>
+</div>
+
 ## Design
 
 Draw buttons, labels, shapes and sliders, then edit position, text and colors in the inspector. A button has three states, Normal, Feedback and Pressed: click one to see it on the canvas.
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/states-dark.gif">
+  <img src="docs/screenshots/states-light.gif" alt="Clicking Feedback, Pressed and Normal in the inspector shows the Mute button in each state on the canvas" width="80%">
+</picture>
+</div>
 
 Edges and centers snap to the screen and to neighboring layers, and equal gaps show their size. Press **Alt** after the drag has started to move freely. Hold it before the drag to pull out a copy, then press **Ctrl+D** for the next one at the same distance.
 
 <div align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/snapping-dark.png">
-  <img src="docs/screenshots/snapping-light.png" alt="Stage mics snaps into line with the buttons beside it; guides mark the shared edges and two equal gaps of 12 pixels" width="80%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/snapping-dark.gif">
+  <img src="docs/screenshots/snapping-light.gif" alt="Stage mics is dragged back into line with the buttons beside it; guides mark the shared edges and equal gaps" width="80%">
 </picture>
 </div>
 
 Select several layers with **Shift** or a marquee, and one value goes to all of them. Align them to each other or to the screen, set equal gaps, give them the same size, or tidy them up into a row, a column or a grid. The fields accept fractions of a pixel, so three layers can share a width that does not divide evenly.
 
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/selection-dark.gif">
+  <img src="docs/screenshots/selection-light.gif" alt="Four sound sources stand at different heights; the Align top button above the canvas brings them into one row" width="80%">
+</picture>
+</div>
+
 The buttons beside **Rotation** turn the selection by 90° or flip it: two clicks make a vertical fader out of a volume row, and every text stays level.
 
 <div align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/selection-dark.png">
-  <img src="docs/screenshots/selection-light.png" alt="Four sound sources selected as one frame; the bar above the canvas shows alignment and spacing tools, and the inspector shows a gap of 12 pixels" width="80%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/turn-dark.gif">
+  <img src="docs/screenshots/turn-light.gif" alt="The volume row turns into a column and is flipped, so that plus is on top and the level rises from the bottom" width="80%">
 </picture>
 </div>
 
 The window adapts to you. Panels dock at either edge, float, share one place as tabs or move to a second monitor. **Window → Workspace** keeps a layout under a name. You choose which tools stand in the panels and which keys call them. The theme is dark or light, the interface English or Russian.
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/panels-dark.gif">
+  <img src="docs/screenshots/panels-light.gif" alt="The two side panels share one place behind their tabs; a click on a tab brings its panel to the front, and they part again" width="80%">
+</picture>
+</div>
 
 ## Logic
 
 All pages and popups sit side by side, and every link is an arrow. Press **L** and drag from a button to a screen. Let go on the empty canvas to add a new page or popup. Select a button and only its arrows stay bright. Click an arrow and press **Delete** to remove it, or drag its end to another screen.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/logic-dark.png">
-  <img src="docs/screenshots/logic-light.png" alt="Logic with the five pages and the popup of the Restaurant example; the arrow of the selected Audio button is bright, the others are pale, and the inspector shows Press to Hall audio" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/logic-dark.gif">
+  <img src="docs/screenshots/logic-light.gif" alt="Logic: with the Link tool an arrow is dragged from the Audio button to the Hall audio screen" width="100%">
 </picture>
 
 Drag a screen by its name to arrange the map. In a large project press **Ctrl+K** and type the name of a screen, a layer or a command. **Ctrl+F** looks through the screens and layers alone.

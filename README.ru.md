@@ -22,8 +22,8 @@
 <br />
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/editor-dark.png">
-  <img src="docs/screenshots/editor-light.png" alt="Экран Hall audio из примера Restaurant в Design: на холсте источники звука, громкость и зоны, слева экраны и слои, справа положение и состояния выбранной кнопки Mute" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/editor-dark.gif">
+  <img src="docs/screenshots/editor-light.gif" alt="Пример Restaurant в Jilo: выбранная кнопка в Design, карта всех экранов в Logic, затем Try открывает страницу Audio и двигает ползунок громкости" width="100%">
 </picture>
 
 </div>
@@ -43,46 +43,74 @@
 
 <div align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/projects-dark.png">
-  <img src="docs/screenshots/projects-light.png" alt="Главная: недавние проекты карточками, слева проект, отмеченный звездой, сверху кнопки новых проектов Landscape, Portrait, Full HD и Tablet" width="80%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/projects-dark.gif">
+  <img src="docs/screenshots/projects-light.gif" alt="Главная с карточками недавних проектов: поиск оставляет проект Lobby, после очистки возвращаются все" width="80%">
 </picture>
 </div>
 
 У каждого проекта своя вкладка со своей историей отмены и видом холста. Начните с размера Landscape, Portrait, Full HD или Tablet либо нарисуйте холст любого размера.
 
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/canvas-dark.gif">
+  <img src="docs/screenshots/canvas-light.gif" alt="Плюс открывает новую вкладку с пустым полем, на нём мышью рисуется холст" width="80%">
+</picture>
+</div>
+
 ## Design
 
 Рисуйте кнопки, надписи, фигуры и ползунки, а положение, текст и цвета меняйте в инспекторе. У кнопки три состояния: Normal, Feedback и Pressed. Щёлкните любое, и холст его покажет.
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/states-dark.gif">
+  <img src="docs/screenshots/states-light.gif" alt="Щелчки по Feedback, Pressed и Normal в инспекторе показывают кнопку Mute в каждом состоянии на холсте" width="80%">
+</picture>
+</div>
 
 Края и центры притягиваются к экрану и соседним слоям, у равных промежутков виден размер. Нажмите **Alt** уже во время перетаскивания, чтобы двигать свободно. Если зажать его заранее, вытянется копия, а **Ctrl+D** поставит следующую на том же расстоянии.
 
 <div align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/snapping-dark.png">
-  <img src="docs/screenshots/snapping-light.png" alt="Кнопка Stage mics встаёт в ряд с соседними: направляющие отмечают общие края и два равных промежутка по 12 пикселей" width="80%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/snapping-dark.gif">
+  <img src="docs/screenshots/snapping-light.gif" alt="Кнопку Stage mics перетаскивают обратно в ряд с соседними: направляющие отмечают общие края и равные промежутки" width="80%">
 </picture>
 </div>
 
 Выделите несколько слоёв рамкой или с **Shift**, и одно значение получат все. Их можно выровнять друг по другу или по экрану, расставить с равными промежутками, сделать одного размера, выстроить в ряд, столбец или сетку. Поля принимают доли пикселя, поэтому три слоя поделят поровну и ту ширину, которая нацело не делится.
 
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/selection-dark.gif">
+  <img src="docs/screenshots/selection-light.gif" alt="Четыре источника звука стоят на разной высоте; кнопка Align top над холстом выстраивает их в ряд" width="80%">
+</picture>
+</div>
+
 Кнопки в строке **Поворот** поворачивают выбранное на 90° или отражают его. Два щелчка делают из ряда громкости вертикальный регулятор, а надписи остаются ровными.
 
 <div align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/selection-dark.png">
-  <img src="docs/screenshots/selection-light.png" alt="Четыре источника звука выделены общей рамкой: над холстом инструменты выравнивания и промежутков, в инспекторе промежуток 12 пикселей" width="80%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/turn-dark.gif">
+  <img src="docs/screenshots/turn-light.gif" alt="Ряд громкости встаёт столбцом и отражается: плюс оказывается сверху, а уровень растёт снизу" width="80%">
 </picture>
 </div>
 
 Окно настраивается под вас. Панели прикрепляются к любому краю, плавают, встают вкладками в одно место или уходят на второй монитор. **Окно → Рабочая среда** хранит расположение под именем. Состав инструментов и клавиши вы выбираете сами. Тема тёмная или светлая, интерфейс на русском или английском.
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/panels-dark.gif">
+  <img src="docs/screenshots/panels-light.gif" alt="Две боковые панели занимают одно место за вкладками; щелчок по вкладке выводит панель вперёд, потом они расходятся" width="80%">
+</picture>
+</div>
 
 ## Logic
 
 Все страницы и всплывающие окна видны рядом, каждая связь показана стрелкой. Нажмите **L** и протяните линию от кнопки к экрану. Отпустите её на пустом месте, чтобы добавить страницу или всплывающее окно. У выбранной кнопки яркими остаются только её стрелки. Щёлкните стрелку и нажмите **Delete**, чтобы удалить связь, или перетащите её конец на другой экран.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/logic-dark.png">
-  <img src="docs/screenshots/logic-light.png" alt="Logic с пятью страницами и всплывающим окном примера Restaurant: стрелка выбранной кнопки Audio яркая, остальные бледные, в инспекторе действие Press → Hall audio" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/logic-dark.gif">
+  <img src="docs/screenshots/logic-light.gif" alt="Logic: инструментом Link от кнопки Audio к экрану Hall audio протягивается стрелка" width="100%">
 </picture>
 
 Экраны на карте можно расставить, перетаскивая их за имя. В большом проекте нажмите **Ctrl+K** и введите название экрана, слоя или команды. **Ctrl+F** ищет только экраны и слои.
