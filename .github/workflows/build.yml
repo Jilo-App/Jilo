@@ -63,45 +63,6 @@ jobs:
       - name: Test the core without WPF
         run: dotnet run --project desktop/CoreTests -c Release
 
-  macos:
-    runs-on: macos-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          ref: ${{ inputs.ref }}
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: '10.0.x'
-      - name: Test the core on macOS
-        run: dotnet run --project desktop/CoreTests -c Release
-      - name: Build the macOS prototype
-        run: dotnet build prototypes/macos -c Release
-      - name: Test the field without a window
-        run: dotnet run --project prototypes/macos -c Release --no-build -- --field
-      - name: Test timing counters without a display
-        run: dotnet run --project prototypes/macos -c Release --no-build -- --timing
-      - name: Test document commands without a window
-        run: dotnet run --project prototypes/macos -c Release --no-build -- --documents
-      - name: Report skipped window checks
-        if: always()
-        run: |
-          cat > macos-skipped-checks.txt <<'EOF'
-          SKIP Windows-only drawing checks in desktop/CoreTests (the Draws guard).
-          SKIP Window scenarios, frame and stall measurements, and manual menu, dialog, and shortcut checks.
-          This job runs non-window checks. Run the window checks in a graphical macOS session with the required display scales.
-          EOF
-          cat macos-skipped-checks.txt >> "$GITHUB_STEP_SUMMARY"
-      - name: Keep the macOS skip report
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: macos-skipped-checks
-          path: macos-skipped-checks.txt
-          if-no-files-found: error
-          retention-days: 7
-
   # An edition is a folder editions/<Edition> with its edition.json
   editions:
     runs-on: ubuntu-latest

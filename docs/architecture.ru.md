@@ -68,4 +68,4 @@ editions/<Имя> ──► попадает в Editor.Windows при сборк
 .\build.ps1 -Test
 ```
 
-Ядро и холст проверяет `CoreTests`, окна — `Tests`: [что и как](window-tests.ru.md). На GitHub то же делает `.github/workflows/build.yml` для каждой редакции. Скорость сравнивают через `Bench` до и после.
+Ядро и холст проверяет `CoreTests`, окна — `Tests`: [что и как](window-tests.ru.md). На GitHub то же делает `.github/workflows/build.yml` для каждой редакции. macOS проверяет отдельный прогон `macos.yml`. Скорость сравнивают через `Bench` до и после.

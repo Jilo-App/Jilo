@@ -5,7 +5,7 @@ import sys
 
 MAC = ("prototypes/macos/", "desktop/Mac/", "desktop/MacTests/")
 SUPPORT = ("docs/", ".github/scripts/")
-FILES = {"AGENTS.md", ".github/workflows/build.yml"}
+FILES = {"AGENTS.md", ".github/workflows/macos.yml"}
 
 
 def inside(path, directory):
