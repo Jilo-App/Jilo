@@ -203,6 +203,7 @@ What changed in each version is in the [release notes](RELEASE_NOTES.md). These 
 | [Architecture](docs/architecture.ru.md) | The parts of the editor and where to add something new |
 | [Editions](docs/editions.ru.md) | How to build an edition and make your own |
 | [Project format](docs/schema-4.ru.md) | What a `.jilo` file holds and how earlier versions are converted |
+| [Product roadmap (RU)](docs/roadmap.ru.md) | Features planned for both Jilo and Studio |
 | [Shared core](docs/shared-core.ru.md) | How Jilo and Extron GUI Studio share changes |
 | [Window tests](docs/window-tests.ru.md) | What the checks cover |
 | [Exchange with Figma](docs/figma.ru.md) | Plan: what the experiments showed and the steps |

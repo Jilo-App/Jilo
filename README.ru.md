@@ -203,6 +203,7 @@ Jilo вырос из [Extron GUI Studio](https://github.com/Elguajo/Extron-GUI-S
 | [Архитектура](docs/architecture.ru.md) | Части редактора и куда добавлять новое |
 | [Редакции](docs/editions.ru.md) | Как собрать редакцию и сделать свою |
 | [Формат проекта](docs/schema-4.ru.md) | Что лежит в `.jilo` и как переводятся прежние версии |
+| [Дорожная карта](docs/roadmap.ru.md) | Общие планы Jilo и Studio |
 | [Общее ядро](docs/shared-core.ru.md) | Как Jilo и Extron GUI Studio обмениваются изменениями |
 | [Оконные проверки](docs/window-tests.ru.md) | Что покрывают тесты |
 | [Обмен с Figma](docs/figma.ru.md) | План: что уже проверено опытом и шаги |
