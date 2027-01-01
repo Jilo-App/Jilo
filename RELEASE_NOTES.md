@@ -2,7 +2,7 @@
 
 [Jilo](README.md) · [Install](README.md#install) · [GitHub Releases](https://github.com/Jilo-App/jilo/releases)
 
-## 0.1.3-dev · Key object, canvas menu and touchpad · Unreleased
+## 0.1.3-dev · Key object, canvas menu and touchpad · 2027-01-01
 
 Line up a row by the one layer that must not move. Right-click the canvas for the commands you need there, and move around it with two fingers.
 
