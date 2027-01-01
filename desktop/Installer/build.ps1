@@ -3,7 +3,7 @@ param(
     [string]$Dotnet,
     [string]$MakeNSIS,
     [ValidatePattern('^\d+\.\d+\.\d+(-[A-Za-z0-9.-]+)?$')]
-    [string]$Version = '0.1.2-dev',
+    [string]$Version = '0.1.3-dev',
     [switch]$CheckTools,
     # For a local build without the network or with an older SDK. Never for a setup that is published.
     [switch]$SkipRuntimeCheck

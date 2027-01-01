@@ -12,7 +12,7 @@ pwsh desktop/Installer/build.ps1
 
 Инструменты скрипт ищет в папке `TOOLS` рядом с репозиторием или уровнем выше, затем в `PATH` и стандартных каталогах. Другие пути задают `-Dotnet` и `-MakeNSIS`, проверить выбор без сборки можно ключом `-CheckTools`.
 
-Результат — `build/Installer/Jilo-Setup-0.1.2-dev.exe`. Другую версию задаёт `-Version`.
+Результат — `build/Installer/Jilo-Setup-0.1.3-dev.exe`. Другую версию задаёт `-Version`.
 
 Свою копию .NET в установщике Windows не обновляет, поэтому скрипт сверяет её с [официальным списком выпусков](https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json). Если вышло более новое исправление или список недоступен, сборка останавливается. Ключ `-SkipRuntimeCheck` пропускает сверку, такой установщик не публикуйте. Проверка самого правила без сети — `pwsh desktop/Installer/RuntimeCheck.Tests.ps1`.
 

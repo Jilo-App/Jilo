@@ -77,7 +77,7 @@ Edges and centers snap to the screen and to neighboring layers, and equal gaps s
 </picture>
 </div>
 
-Select several layers with **Shift** or a marquee, and one value goes to all of them. Align them to each other or to the screen, set equal gaps, give them the same size, or tidy them up into a row, a column or a grid. The fields accept fractions of a pixel, so three layers can share a width that does not divide evenly.
+Select several layers with **Shift** or a frame that touches them, and one value goes to all of them. Align them to each other or to the screen, set equal gaps, give them the same size, or tidy them up into a row, a column or a grid. The fields accept fractions of a pixel, so three layers can share a width that does not divide evenly.
 
 <div align="center">
 <picture>
@@ -85,6 +85,17 @@ Select several layers with **Shift** or a marquee, and one value goes to all of 
   <img src="docs/screenshots/selection-light.gif" alt="Four sound sources stand at different heights; the Align top button above the canvas brings them into one row" width="80%">
 </picture>
 </div>
+
+**Alt+click** one of the selected layers, and it stays where it is while the others are arranged by it.
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/key-object-dark.gif">
+  <img src="docs/screenshots/key-object-light.gif" alt="Alt+click makes the third of four sound sources the key object, and Align top brings the other three to it" width="80%">
+</picture>
+</div>
+
+Right-click the canvas for a menu of what is under the mouse, covered layers too. **F2** renames a layer or a screen in its list. On a touchpad two fingers move the canvas and a pinch zooms.
 
 The buttons beside **Rotation** turn the selection by 90° or flip it: two clicks make a vertical fader out of a volume row, and every text stays level.
 
@@ -138,7 +149,7 @@ Jilo runs on Windows x64.
 
 | Option | You need | How |
 | :-- | :-- | :-- |
-| **Installer** | Nothing else, .NET is included | Download `Jilo-Setup` from the [Dev release 0.1.2](https://github.com/Jilo-App/jilo/releases/tag/v0.1.2-dev) and run it. It needs no administrator rights. The installer is not signed, so Windows SmartScreen may warn you. |
+| **Installer** | Nothing else, .NET is included | Download `Jilo-Setup` from the [Dev release 0.1.3](https://github.com/Jilo-App/jilo/releases/tag/v0.1.3-dev) and run it. It needs no administrator rights. The installer is not signed, so Windows SmartScreen may warn you. |
 | **Preview build** | [.NET 10 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/10.0) and a GitHub account | Open the latest successful [build on `main`](https://github.com/Jilo-App/jilo/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess), download `Jilo-win-x64` (kept for seven days), extract it and run `Jilo.exe`. |
 | **From source** | Git and [.NET 10 SDK x64](https://dotnet.microsoft.com/download/dotnet/10.0) | Run the commands below. |
 
@@ -190,6 +201,8 @@ The restaurant is made up. **Boardroom** is a smaller example to start with.
 | **Ctrl+Shift+V** · **Ctrl+Alt+Shift+V** | Paste in place · on all pages |
 | **Ctrl+Shift+C** · **Ctrl+Shift+B** | Copy · paste the appearance |
 | **Alt+drag** | Pull out a copy |
+| **Alt+click** a selected layer | Set or release the key object |
+| **F2** · **Right click** | Rename · menu of what is under the mouse |
 | **Ctrl+G** · **Ctrl+Shift+G** | Group · ungroup |
 | **Ctrl+2** · **Ctrl+3** | Lock · hide, with **Alt** unlock all · show all |
 | **Ctrl+Z** · **Ctrl+Y** | Undo · redo |
@@ -198,6 +211,7 @@ The restaurant is made up. **Boardroom** is a smaller example to start with.
 | **Ctrl+K** · **F10** · **Ctrl+/** | Find anything · open the menu · all shortcuts |
 | **Ctrl+F** | Find a screen or a layer |
 | **Ctrl+=** · **Ctrl+-** · **Ctrl+0** · **Ctrl+1** | Zoom in · out · fit everything · 100% |
+| Two fingers · pinch on a touchpad | Move the canvas · zoom |
 | **Ctrl+\\** · **Ctrl+'** | Canvas only · dot grid |
 | **Ctrl+Alt+0** | Reset the workspace |
 | **Ctrl+,** | Settings |

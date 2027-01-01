@@ -2,6 +2,39 @@
 
 [Jilo](README.md) · [Install](README.md#install) · [GitHub Releases](https://github.com/Jilo-App/jilo/releases)
 
+## 0.1.3-dev · Key object, canvas menu and touchpad · Unreleased
+
+Line up a row by the one layer that must not move. Right-click the canvas for the commands you need there, and move around it with two fingers.
+
+With 0.1.1-dev or 0.1.2-dev installed, choose **Update available** in the title bar. From 0.1.0-dev, run `Jilo-Setup-0.1.3-dev.exe` once. The installer needs no administrator rights, includes .NET Desktop Runtime 10.0.16 and is not signed, so Windows SmartScreen may warn you.
+
+### New
+
+- **Key object.** Select several layers and **Alt+click** the one in the right place. It gets a thick frame and stays, while alignment, gaps and equal sizes follow it. **Settings → Canvas → Click sets the key object** does it with a plain click.
+- **Menu on the canvas.** In Design, right-click a layer or a screen. **Select layer** lists everything under the mouse, covered layers too, and **Paste here** puts the copy where you clicked.
+- **Screens** can be duplicated, deleted and dragged into another order. A deleted screen takes the links that lead to it along, and **Ctrl+Z** brings everything back in one step.
+- **Touchpad.** Slide two fingers to move the canvas, pinch to zoom at the pointer. The mouse wheel zooms as before. This needs a precision touchpad.
+
+To try the first one, open the **Restaurant** example, go to **Hall audio**, select the four sound sources, **Alt+click** one of them and choose an alignment.
+
+### Better
+
+- **The selection frame** takes every layer it touches. Before, it had to cover a layer whole. A card behind other layers joins them only when the frame covers all of it.
+- **Names** are typed in the lists: double-click a layer or a screen, or press **F2**.
+- **Hold Alt over a layer**, and a second arrow under the pointer says that a drag will copy it.
+- **Backspace** deletes, as **Delete** does, and the list scrolls to the layer you select on the canvas.
+- **Same size** always takes the size of the layer you selected first.
+- **Settings**, the grid and the outline view keep a change made by a screen reader or another assistive program.
+- **AI agents** can delete, duplicate and reorder screens and arrange layers by a key object through the [MCP server](desktop/Mcp/README.ru.md).
+
+### Before you rely on it
+
+The `.jilo` format may still change, so keep copies of projects that matter. Projects run inside the editor only.
+
+**Checked.** The core and the editor passed 3,558 checks on the code of this release, and the same core passed them on GitHub for Windows, Linux and macOS.
+
+Still open: the canvas menu, the selection frame and the copy pointer with a physical mouse, touchpads in the Jilo window, a second monitor, 150% scaling, a clean Windows without .NET, and the update from an installed 0.1.2-dev.
+
 ## 0.1.2-dev · Rotate, search and workspaces · 2026-12-31
 
 Turn a volume row into a fader with two clicks. Find a layer by name, and keep a panel layout for each way you work.
