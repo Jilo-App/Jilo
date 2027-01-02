@@ -27,21 +27,33 @@ public partial class EditorWindow
 
     // The field is the inspector's own (EditValue): Enter and leaving apply the name, Esc brings the former one back.
     // False: the row is not in sight, folded away or behind the other panel. Public for the tests.
-    public bool NameRow(ItemsControl rows, string key)
+    public bool NameRow(ItemsControl rows, string key) => NameRow(rows, IndexOf(rows, key));
+
+    // The head of a group in the layer list (05-145)
+    public bool NameGroup(string group) => NameRow(LayerRows, LayerRows.Items.Cast<SideRow>().ToList().FindIndex(row => row.Row.Group == group));
+
+    private bool NameRow(ItemsControl rows, int index)
     {
-        if (!rows.IsVisible || IndexOf(rows, key) is not (>= 0 and var index)) return false;
+        if (!rows.IsVisible || index < 0) return false;
         fields.Finish();
         if (rows == LayerRows) SeeRow(index);
         rows.UpdateLayout();
-        if (NameBox(rows, index) is not { } box) return false;
         EndNaming();
         named = (SideRow)rows.Items[index];
-        box.GetBindingExpression(TextBox.TextProperty)?.UpdateTarget();
         named.Naming = true;
         rows.UpdateLayout();
-        box.LostKeyboardFocus += NameLeft;
-        if (box.Focus()) return true;
-        box.LostKeyboardFocus -= NameLeft;
+        if (NameBox(rows, index) is not { } box)
+        {
+            EndNaming();
+            return false;
+        }
+        box.GetBindingExpression(TextBox.TextProperty)?.UpdateTarget();
+        if (box.Focus())
+        {
+            // FieldEditor hooks focus loss during Focus. Let it read the name before removing the editor.
+            box.LostKeyboardFocus += NameLeft;
+            return true;
+        }
         EndNaming();
         return false;
     }
@@ -54,8 +66,10 @@ public partial class EditorWindow
     }
 
     private static TextBox? NameBox(ItemsControl rows, int index) =>
-        rows.ItemContainerGenerator.ContainerFromIndex(index) is { } row && VisualTreeHelper.GetChildrenCount(row) > 0 && VisualTreeHelper.GetChild(row, 0) is Button button
-            ? button.Template.FindName("NameBox", button) as TextBox : null;
+        rows.ItemContainerGenerator.ContainerFromIndex(index) is { } row && VisualTreeHelper.GetChildrenCount(row) > 0 &&
+        VisualTreeHelper.GetChild(row, 0) is Button button &&
+        button.Template.FindName("NameEditor", button) is ContentPresenter editor
+            ? editor.ContentTemplate?.FindName("NameBox", editor) as TextBox : null;
 
     private void NameLeft(object sender, KeyboardFocusChangedEventArgs e)
     {
@@ -78,9 +92,14 @@ public partial class EditorWindow
         if (session.Selection == seenRow || !LayerRows.IsVisible) return;  // a list that is away catches up when it is back
         seenRow = session.Selection;
         if (seenRow is null || LayerRows.IsMouseOver || RowDragging) return;
+        if (LayerScroll is { ScrollableHeight: > 0 } && IndexOf(LayerRows, seenRow) is >= 0 and var live)
+        {
+            SeeRow(live);
+            return;
+        }
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
         {
-            if (session.Selection is { } key && key == seenRow && LayerRows.IsVisible && IndexOf(LayerRows, key) is >= 0 and var index) SeeRow(index);
+            if (session.Selection is { } key && key == seenRow && LayerRows.IsVisible && layerList.RowOf(key) is >= 0 and var index) SeeRow(index);
         });
     }
 
