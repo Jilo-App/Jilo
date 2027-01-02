@@ -97,6 +97,15 @@ Select several layers with **Shift** or a frame that touches them, and one value
 
 Right-click the canvas for a menu of what is under the mouse, covered layers too. **F2** renames a layer or a screen in its list. On a touchpad two fingers move the canvas and a pinch zooms.
 
+**Ctrl+G** makes a group with a row of its own in the layer list: name it with a double click and fold it with the arrow. Hold a lock or an eye and drag over other rows to lock or hide them too.
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/layers-dark.gif">
+  <img src="docs/screenshots/layers-light.gif" alt="A group of volume controls is named Volume and folds into one row, then one drag over the locks locks the five layers below it" width="80%">
+</picture>
+</div>
+
 The buttons beside **Rotation** turn the selection by 90° or flip it: two clicks make a vertical fader out of a volume row, and every text stays level.
 
 <div align="center">
@@ -149,7 +158,7 @@ Jilo runs on Windows x64.
 
 | Option | You need | How |
 | :-- | :-- | :-- |
-| **Installer** | Nothing else, .NET is included | Download `Jilo-Setup` from the [Dev release 0.1.3](https://github.com/Jilo-App/jilo/releases/tag/v0.1.3-dev) and run it. It needs no administrator rights. The installer is not signed, so Windows SmartScreen may warn you. |
+| **Installer** | Nothing else, .NET is included | Download `Jilo-Setup` from the [Dev release 0.1.4](https://github.com/Jilo-App/jilo/releases/tag/v0.1.4-dev) and run it. It needs no administrator rights. The installer is not signed, so Windows SmartScreen may warn you. |
 | **Preview build** | [.NET 10 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/10.0) and a GitHub account | Open the latest successful [build on `main`](https://github.com/Jilo-App/jilo/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess), download `Jilo-win-x64` (kept for seven days), extract it and run `Jilo.exe`. |
 | **From source** | Git and [.NET 10 SDK x64](https://dotnet.microsoft.com/download/dotnet/10.0) | Run the commands below. |
 

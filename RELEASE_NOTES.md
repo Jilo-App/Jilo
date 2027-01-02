@@ -2,6 +2,37 @@
 
 [Jilo](README.md) · [Install](README.md#install) · [GitHub Releases](https://github.com/Jilo-App/jilo/releases)
 
+## 0.1.4-dev · Named groups and What's new · 2027-01-02
+
+Give a group a name and fold it into one row. Lock or hide several layers with one drag, and read what changed in your version without leaving Jilo.
+
+With 0.1.1-dev or later installed, choose **Update available** in the title bar. From 0.1.0-dev, run `Jilo-Setup-0.1.4-dev.exe` once. The installer needs no administrator rights, includes .NET Desktop Runtime 10.0.16 and is not signed, so Windows SmartScreen may warn you.
+
+### New
+
+- **A row for every group.** It stands above its layers. Click it to select the whole group, drag it to move the group forward or back, and fold it with the arrow. Its lock and eye act on every layer inside.
+- **Names of groups.** Double-click the row or press **F2**. Until then a group is called **Group 1**, **Group 2** and so on. The name is saved in the project.
+- **Lock and hide with one drag.** Press a lock or an eye, hold the button and drag over other rows. Each of them gets what the first one got, and one **Ctrl+Z** takes it all back.
+- **What's new.** Click the version at the bottom left of the Home page, or choose **Help → What's new** in the main menu. The notes are in English in both languages of the editor.
+
+To try the first one, open the **Restaurant** example, go to **Hall audio**, select the volume controls and press **Ctrl+G**.
+
+### Better
+
+- **Selected rows** that stand together join into one block, and the layers of a selected group are paler than its row.
+- **Moving every layer of a large screen** takes about half the time: 23 ms a step instead of 40 with 1,000 layers.
+- **AI agents** can name a group through the [MCP server](desktop/Mcp/README.ru.md).
+
+### Before you rely on it
+
+The `.jilo` format may still change, so keep copies of projects that matter. Projects run inside the editor only. Jilo 0.1.3-dev opens a project with named groups and keeps the names when it saves, though it does not show them.
+
+**Checked.** The core and the editor passed 3,662 checks on the code of this release, and the same core passed them on GitHub for Windows and Linux.
+
+Switching between screens of 1,000 layers became slower: 13–15 ms in the median instead of 10.
+
+Still open: the list of layers with a physical mouse in the Jilo window, a second monitor, 150% scaling, a clean Windows without .NET, and the update from an installed 0.1.3-dev.
+
 ## 0.1.3-dev · Key object, canvas menu and touchpad · 2027-01-01
 
 Line up a row by the one layer that must not move. Right-click the canvas for the commands you need there, and move around it with two fingers.
